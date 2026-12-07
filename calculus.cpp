@@ -19,6 +19,7 @@
 
 
 const int min_size   = 256;
+const int max_var_size = 32;
 const char stop_sign = '$';
 
 
@@ -55,6 +56,36 @@ void SyntaxError(FileInput *file, char expected = '\0') {
 }
 
 Node *Get_Var(FileInput *file) {
+
+
+    Equation *eq = Eq_Init(VARIABLE, NONE_OP, 0, OTHER);
+    Node *ans = node_Init("0", eq, 0);
+
+    char *name = (char *) calloc(max_var_size, sizeof(char));
+    int i = 0;    
+
+    bool was_var = false;
+
+    if ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z') {
+        was_var = true;
+        name[i] = sym;
+        i++;
+        file->p++;
+
+        while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || '0' <= sym && sym <= '9' || sym == '_') {
+
+            name[i] = sym;
+            file->p++;
+            i++;
+        }
+
+    }
+
+    ans->val = name;
+
+    if (was_var == false) return NULL;
+
+    return ans;
 
 }
 
@@ -143,17 +174,7 @@ Node *Get_Brackets(FileInput *file) {
 
         return val;
 
-    } else if (isspace(sym)) {
-
-        file->p++;
-        Skip_Spaces
-
-        Node *val = Get_Sum(file);
-        
-        Skip_Spaces
-        return val;
-
-    } else {
+    } else if ('0' <= sym && sym <= '9') {
 
         Skip_Spaces
 
@@ -161,6 +182,16 @@ Node *Get_Brackets(FileInput *file) {
         
         Skip_Spaces
         return val;
+
+    } else {
+        
+        Skip_Spaces
+
+        Node *val = Get_Var(file);
+        
+        Skip_Spaces
+        return val;
+
 
     }
     

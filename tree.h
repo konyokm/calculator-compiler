@@ -27,9 +27,12 @@ enum OPERATOR_TYPE {
 enum VARIABLE_TYPE {
     NONE_VAR =  0,
 
+    
     X = 1, 
     Y = 2, 
     Z = 3,
+
+    OTHER = -1,
 };
 
 
@@ -496,6 +499,9 @@ void write_to_latex(FILE *dump_file, Node *node) {
 
     } else if (strcmp(node->val, "2.71828") == 0) {
         fprintf(dump_file, "e");
+
+    } else if (node->eq->type == VARIABLE) {
+        fprintf(dump_file, "\\text{%s}", node->val);
 
     } else {
         fprintf(dump_file, " %s ", node->val);
