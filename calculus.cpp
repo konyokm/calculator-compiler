@@ -6,7 +6,7 @@
 #include <math.h>
 
 // #define ONDEBUG
-// #define HTML
+#define HTML
 
 #include "tree.h"
 
@@ -18,27 +18,86 @@
 
 
 
-const int min_size   = 256;
-const int max_var_size = 32;
-const char stop_sign = '$';
+const int min_size   =      256;
+const int max_var_size =    32;
+const char stop_sign =      '$';
+const int max_var_num =     10;
+const char EOL =            ';';
 
+struct Variable {
+    Node *name_node;
+    Node *value_node;
+
+    char    *name;
+    double  value;
+};
+
+struct Program {
+    Node    **variables;
+    int     var_num;
+    int     free;
+};
 
 struct FileInput {
-    const char *str;
-    int p;
+    const char  *str;
+    int         p;
 };
 
 Node *Get_Grammar   (FileInput *file);
 Node *Get_Number    (FileInput *file);
-Node *Get_Sum       (FileInput *file);
-Node *Get_Mul       (FileInput *file);
-Node *Get_Brackets  (FileInput *file);
-Node *Get_Var       (FileInput *file);
+Node *Get_Sum       (FileInput *file, Program *program);
+Node *Get_Mul       (FileInput *file, Program *program);
+Node *Get_Brackets  (FileInput *file, Program *program);
+Node *Get_Var       (FileInput *file, Program *program, bool init);
+void *Get_Var_Init  (FileInput *file, Program* program);
 
 void SyntaxError    (FileInput *file, char expected);
 void Simplifier     (Node *root, Node *node, HTML_Dump *dmp, LATEX_Dump *tex_dmp);
+Node *solve         (Node *root, HTML_Dump *dmp, LATEX_Dump *tex_dmp);
+
+Program     *Program_init   ();
+// Variable    *Variable_init  (Node *var_name, Node *value);
 
 //---------------------------------------------------------------------------------------------------------------
+
+Program *Program_init() {
+    Program *ans = (Program *) calloc(1, sizeof(Program));
+
+    // Variable *arr = (Variable *) calloc(max_var_num, sizeof(Variable));
+    Node **arr = (Node **) calloc(max_var_num, sizeof(Node *));
+
+    ans->var_num =   max_var_num;
+    ans->variables = arr;
+    ans->free =      0;
+
+    return ans;
+}
+
+void Program_Dump(Program *program) {
+    printf(BOLD_GREEN "\n==========================================================================\n\n" WHITE);
+
+    printf(BLUE "var_num:\t%d\n"
+                "free:   \t%d\n" WHITE, program->var_num, program->free);
+
+    for (int i = 0; i < program->free; i++) {
+        Node_dump(program->variables[i], 0, i);
+    }
+    printf(BOLD_GREEN "\n\n==========================================================================\n\n\n" WHITE);
+
+}
+
+Node *Find_var(Program *program, char *name) {
+
+    printf("\n\n<%s>\n\n", name);
+
+    for (int i = 0; i < program->free; i++) {
+        if (strcmp(program->variables[i]->val, name) == 0) {
+            return program->variables[i];
+        }
+    }
+
+    return NULL;
+}
 
 void SyntaxError(FileInput *file, char expected = '\0') {
 
@@ -55,8 +114,48 @@ void SyntaxError(FileInput *file, char expected = '\0') {
     abort();
 }
 
-Node *Get_Var(FileInput *file) {
+void *Get_Var_Init(FileInput *file, Program* program) {
+    if (sym == 'v' && file->str[file->p + 1] == 'a' && file->str[file->p + 2] == 'r') {
+        file->p += 3;
 
+        Skip_Spaces
+
+        Node *var = Get_Var(file, program, true);
+
+        Skip_Spaces
+
+        if (sym != '=') SyntaxError(file, '=');
+        file->p++;
+
+        Skip_Spaces
+
+        Node *val = Get_Sum(file, program);
+
+        solve(val, NULL, NULL);
+        
+        Skip_Spaces
+
+        if (sym != EOL) SyntaxError(file, EOL);
+        file->p++;
+
+        Skip_Spaces    
+
+        var->eq->value = val->eq->value;
+        
+        if (program->free == program->var_num) {
+            program->variables = (Node **) realloc(program->variables, program->var_num * 2 * sizeof(Node *));
+            program->var_num *= 2;
+        }
+        
+        program->variables[program->free] = var;
+        program->free++;
+
+    }
+}
+
+Node *Get_Var(FileInput *file, Program *program, bool init = false) {
+
+    
 
     Equation *eq = Eq_Init(VARIABLE, NONE_OP, 0, OTHER);
     Node *ans = node_Init("0", eq, 0);
@@ -72,7 +171,7 @@ Node *Get_Var(FileInput *file) {
         i++;
         file->p++;
 
-        while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || '0' <= sym && sym <= '9' || sym == '_') {
+        while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || '0' <= sym && sym <= '9') {
 
             name[i] = sym;
             file->p++;
@@ -84,16 +183,20 @@ Node *Get_Var(FileInput *file) {
     ans->val = name;
 
     if (was_var == false) return NULL;
+    if (Find_var(program, ans->val) == NULL && init == false) {
+        printf(RED "UNKWNOWN VARIABLE: <%s>" WHITE, ans->val);
+        abort();
+    }
 
     return ans;
 
 }
 
-Node *Get_Pow(FileInput *file) {
+Node *Get_Pow(FileInput *file, Program *program) {
 
     Skip_Spaces
 
-    Node *val1 = Get_Brackets(file);
+    Node *val1 = Get_Brackets(file, program);
     
     Skip_Spaces
 
@@ -116,7 +219,7 @@ Node *Get_Pow(FileInput *file) {
         
         Skip_Spaces
 
-        Node *val2 = Get_Brackets(file);
+        Node *val2 = Get_Brackets(file, program);
         
         Skip_Spaces
 
@@ -155,7 +258,7 @@ Node *Get_Pow(FileInput *file) {
     return val1;
 }
 
-Node *Get_Brackets(FileInput *file) {
+Node *Get_Brackets(FileInput *file, Program *program) {
 
     printf("<%c> - %d\n", sym, file->p);
 
@@ -165,7 +268,7 @@ Node *Get_Brackets(FileInput *file) {
     
         Skip_Spaces
 
-        Node *val = Get_Sum(file);
+        Node *val = Get_Sum(file, program);
         
         Skip_Spaces
         
@@ -187,7 +290,7 @@ Node *Get_Brackets(FileInput *file) {
         
         Skip_Spaces
 
-        Node *val = Get_Var(file);
+        Node *val = Get_Var(file, program);
         
         Skip_Spaces
         return val;
@@ -197,11 +300,11 @@ Node *Get_Brackets(FileInput *file) {
     
 }
 
-Node *Get_Mul(FileInput *file) {
+Node *Get_Mul(FileInput *file, Program *program) {
     
     Skip_Spaces
 
-    Node *val1 = Get_Pow(file);
+    Node *val1 = Get_Pow(file, program);
     
     Skip_Spaces
 
@@ -224,7 +327,7 @@ Node *Get_Mul(FileInput *file) {
         
         Skip_Spaces
 
-        Node *val2 = Get_Pow(file);
+        Node *val2 = Get_Pow(file, program);
         
         Skip_Spaces
 
@@ -269,11 +372,11 @@ Node *Get_Mul(FileInput *file) {
 
 }
 
-Node *Get_Sum(FileInput *file) {
+Node *Get_Sum(FileInput *file, Program *program) {
 
     Skip_Spaces
 
-    Node *val1 = Get_Mul(file);
+    Node *val1 = Get_Mul(file, program);
 
     Skip_Spaces
 
@@ -296,7 +399,7 @@ Node *Get_Sum(FileInput *file) {
 
         Skip_Spaces
 
-        Node *val2 = Get_Mul(file);
+        Node *val2 = Get_Mul(file, program);
 
         Skip_Spaces
 
@@ -343,9 +446,18 @@ Node *Get_Sum(FileInput *file) {
 
 Node *Get_Grammar(FileInput *file) {
 
+    Program *program = Program_init();
+
     Skip_Spaces
 
-    Node *val = Get_Sum(file);
+    if (sym == 'v' && file->str[file->p + 1] == 'a' && file->str[file->p + 2] == 'r') {
+        Get_Var_Init(file, program);
+
+    }
+
+    Skip_Spaces
+
+    Node *val = Get_Sum(file, program);
 
     Skip_Spaces
 
@@ -355,6 +467,8 @@ Node *Get_Grammar(FileInput *file) {
     
 
     file->p++;
+
+    Program_Dump(program);
 
     return val;
 

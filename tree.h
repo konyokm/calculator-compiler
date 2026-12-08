@@ -439,6 +439,7 @@ HTML_Dump *dmp_Init() {
 }
 
 void update_html(HTML_Dump *dmp, Node *root, int line = -1, const char *func = "DEFAULT", Node *focus = NULL) {
+if (dmp != NULL){
 #ifdef HTML
     FILE *fp_html = fopen(dmp->file_name, "a");
 
@@ -464,6 +465,7 @@ void update_html(HTML_Dump *dmp, Node *root, int line = -1, const char *func = "
     getchar();
     #endif
 #endif
+}
 }
 
 //----------------------------------------------------------------------------------------------------------------
@@ -572,6 +574,7 @@ LATEX_Dump *latex_dump_init(Node *root) {
 }
 
 void update_latex(LATEX_Dump *dmp, Node *root, int line = -1, const char *func = "DEFAULT", Node *focus = NULL) {
+if (dmp != NULL) {
     FILE *fp_html = fopen(dmp->name, "a");
 
     // DEBPRINTF();
@@ -591,6 +594,7 @@ void update_latex(LATEX_Dump *dmp, Node *root, int line = -1, const char *func =
     fprintf(fp_html, "\n\\end{equation}\n\n");
 
     fclose(fp_html);
+}
 }
 
 void latex_Close(LATEX_Dump *dmp, Node *orig, Node *root) {
