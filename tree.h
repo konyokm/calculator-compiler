@@ -5,12 +5,16 @@
 #include <stdlib.h>
 #include <Windows.h>
 
+#undef OUT
+#undef IN
+
 // 10 если инпут, сравнение, определенмие, графику покрасивше.
 
 enum EQUATION_TYPE {
-    VALUE    = 0,
-    VARIABLE = 1,
-    OPERATOR = 2,
+    VALUE    =  0,
+    VARIABLE =  1,
+    OPERATOR =  2,
+    CONDUCTOR = 3,
 };
 
 enum OPERATOR_TYPE {
@@ -22,6 +26,12 @@ enum OPERATOR_TYPE {
     DIV = 4,
     LOG = 5,
     POW = 6,
+
+    EQUAL = 7,
+    OUT = 8,
+    IF = 9,
+    IN = 10,
+    WHILE = 11,
 };
 
 enum VARIABLE_TYPE {
@@ -45,7 +55,7 @@ struct Equation {
 };
 
 struct Node {
-    char        *val;
+    const char  *val;
     int         depth;
 
     Equation *eq;
@@ -102,6 +112,34 @@ const size_t resize_coef =      2;
 char def_value[]      =         "Some text here :)";
 const int dump_sep =            60;
 const int max_str_len =         50;
+
+//----------------------------------------------------------------------------------------------------------
+
+const char *in_func_reverse =       "in";                
+const char *out_func_reverse =      "out";                               
+const char *if_func_reverse =       "if";     
+const char *while_func_reverse =    "while";                    
+const char *var_func_reverse =      "var";                                  
+const char *change_func_reverse =   "change";  
+                                  
+const char *conductor =             "CONDUCTOR";                                   
+const char *body =                  "BODY";                                   
+const char *main_conductor =        "MAIN";                                    
+const char *variables =             "VARIABLES";                                
+
+const char *equal_sign_reverse =    "=";                                
+const char *open_brakets_reverse =  "(";                                    
+const char *close_brakets_reverse = ")";                                 
+const char *open_figure_reverse  =  "{";                      
+const char *close_figure_reverse  = "}";                      
+const char *EOL_reverse =           ";";                                      
+const char *stop_sign_reverse =     "$"; 
+
+const char *plus_sign_reverse =     "+";  
+const char *minus_sign_reverse =    "-";            
+const char *mul_sign_reverse =      "*";           
+const char *div_sign_reverse  =     "/";           
+const char *pow_sign_reverse  =     "^";  
 
 //----------------------------------------------------------------------------------------------------------
 
@@ -174,7 +212,7 @@ void        Add_Branch     (Node *parent, Node *node, LEFTRIGHT left_or_right, H
 //----------------------------------------------------------------------------------------------------------
 
 HTML_Dump   *dmp_Init      ();
-Node        *node_Init     (char *val, Equation *eq, int depth);
+Node        *node_Init     (const char *val, Equation *eq, int depth);
 Node        *copy_tree     (Node *root, HTML_Dump *dmp);
 
 //----------------------------------------------------------------------------------------------------------------
@@ -202,6 +240,7 @@ Equation *Eq_Init(EQUATION_TYPE type, OPERATOR_TYPE op_type, double value, VARIA
 //---------------------------------------------------------------------------------------------------------------
 
 void write_to_file(FILE *dump_file, Node *node, Node *focus) {
+
     if (node == focus) {
 
         DEBPRINTF();
@@ -236,6 +275,7 @@ void write_to_file(FILE *dump_file, Node *node, Node *focus) {
 
         DEBPRINTF();
     }
+
 
     
     if (node->left != NULL)  fprintf(dump_file, "elem_%zu -> elem_%zu;\n", return_id(node), return_id(node->left));
@@ -328,7 +368,7 @@ char *visual_Dump(Node *root, Node* focus = NULL) {
     //             return_id(tree->nodes[i]->right),  tree->nodes[i]->eq->type, tree->nodes[i]->eq->op_type, tree->nodes[i]->eq->value,
     //             tree->nodes[i]->eq->variable);
     //     DEBPRINTF();
-    // }
+    // 
 
     write_to_file(dump_file, root, focus);
     
@@ -440,10 +480,15 @@ HTML_Dump *dmp_Init() {
 
 void update_html(HTML_Dump *dmp, Node *root, int line = -1, const char *func = "DEFAULT", Node *focus = NULL) {
 if (dmp != NULL){
-#ifdef HTML
     FILE *fp_html = fopen(dmp->file_name, "a");
 
     DEBPRINTF();
+
+    if (root == NULL) {
+        printf(RED "\n\nZERO ROOT POINTER\n\n" WHITE);
+    }
+
+
     char *dump_name = visual_Dump(root, focus);
     DEBPRINTF();
 
@@ -464,7 +509,6 @@ if (dmp != NULL){
     #ifdef SLOWDEBUG
     getchar();
     #endif
-#endif
 }
 }
 
@@ -663,26 +707,23 @@ void Add_Branch(Node *parent, Node *node, LEFTRIGHT left_or_right = NOTST, HTML_
     VERIFY_TREE(tree);
 
 
-    if (node == NULL) {
-        perror(UNDERLINED_RED "INVALID node POINTER" WHITE);
+    if (node != NULL) {
+
+        if (left_or_right == LEFT) {
+            parent->left =  node;
+
+        } else if (left_or_right == RIGHT) {
+            parent->right = node;
+
+        } else if (parent != NULL) {
+            printf(RED "ERROR: UNKNOWN BRANCH: %d" WHITE, left_or_right);
+        }
+
+        node->parent = parent;
+
+        VERIFY_TREE(tree);
+
     }
-
-    if (left_or_right == LEFT) {
-        //printf("%p - parent, %p - node, parent->left - %p\n", parent, node, parent->left);
-        parent->left =  node;
-
-    } else if (left_or_right == RIGHT) {
-        parent->right = node;
-        // printf("%p - parent, %p - node, parent->right - %p\n", parent, node, parent->right);
-
-    } else if (parent != NULL) {
-        printf(RED "ERROR: UNKNOWN BRANCH: %d" WHITE, left_or_right);
-    }
-
-    node->parent = parent;
-
-    
-    VERIFY_TREE(tree);
 
 }
 
@@ -768,36 +809,50 @@ Node *read_tree(FILE *fp) {
 
 
                 Equation *eq = NULL;
-                if (strcmp(str, "+") == 0) {
+                if (strcmp(str, plus_sign_reverse) == 0) {
                     eq = Eq_Init(OPERATOR, ADD, 0, NONE_VAR);
 
-                } else if (strcmp(str, "-") == 0) {
+                } else if (strcmp(str, minus_sign_reverse) == 0) {
                     eq = Eq_Init(OPERATOR, SUB, 0, NONE_VAR);
 
-                } else if (strcmp(str, "*") == 0) {
+                } else if (strcmp(str, mul_sign_reverse) == 0) {
                     eq = Eq_Init(OPERATOR, MUL, 0, NONE_VAR);
 
-                } else if (strcmp(str, "/") == 0) {
+                } else if (strcmp(str, div_sign_reverse) == 0) {
                     eq = Eq_Init(OPERATOR, DIV, 0, NONE_VAR);
 
-                } else if (strcmp(str, "^") == 0) {
+                } else if (strcmp(str, pow_sign_reverse) == 0) {
                     eq = Eq_Init(OPERATOR, POW, 0, NONE_VAR);
 
-                } else if (strcmp(str, "log") == 0) {
-                    eq = Eq_Init(OPERATOR, LOG, 0, NONE_VAR);
+                } else if (strcmp(str, in_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, IN, 0, NONE_VAR);
 
-                } else if (strcmp(str, "x") == 0) {
-                    eq = Eq_Init(VARIABLE, NONE_OP, 0, X);
+                } else if (strcmp(str, out_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, OUT, 0, NONE_VAR);
 
-                } else if (strcmp(str, "y") == 0) {
-                    eq = Eq_Init(VARIABLE, NONE_OP, 0, Y);
+                } else if (strcmp(str, if_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, IF, 0, NONE_VAR);
 
-                } else if (strcmp(str, "z") == 0) {
-                    eq = Eq_Init(VARIABLE, NONE_OP, 0, Z);
+                } else if (strcmp(str, while_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, WHILE, 0, NONE_VAR);
 
-                } else if (strcmp(str, "e") == 0) {
-                    str = "2.71828";
-                    eq = Eq_Init(VALUE, NONE_OP, 2.71828, NONE_VAR);
+                } else if (strcmp(str, var_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
+
+                } else if (strcmp(str, change_func_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
+
+                } else if (strcmp(str, equal_sign_reverse) == 0) {
+                    eq = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
+
+                } else if (strcmp(str, "CONDUCTOR") == 0) {
+                    eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+
+                } else if (strcmp(str, "VAR") == 0) {
+                    eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+
+                } else if (strcmp(str, equal_sign_reverse) == 0) {
+                    eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
 
                 } else {
                     eq = Eq_Init(VALUE, NONE_OP, atof(str), NONE_VAR);
@@ -1032,7 +1087,7 @@ bool tree_Comp(Node* root1, Node *root2) {
     }
 }
 
-Node *node_Init(char *val = def_value, Equation *eq = NULL, int depth = 0) {
+Node *node_Init(const char *val = def_value, Equation *eq = NULL, int depth = 0) {
     // Node ans = {.val = val, .depth = depth, .left = NULL, .right = NULL, .parent = NULL};
     Node *ans = (Node *) calloc(1, sizeof(Node));
 
