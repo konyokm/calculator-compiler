@@ -656,56 +656,54 @@ Node *Get_Sum(FileInput *file, Program *program) {
 }
 
 Node *Get_change(FileInput *file, Program *program) {
-if (comp(file->str, change_func, 6, file->p)) {
-        file->p += strlen(change_func);
 
-        Equation *eq_ans = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
-        Node *ans = node_Init(equal_sign, eq_ans);
+    Equation *eq_ans = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
+    Node *ans = node_Init(equal_sign, eq_ans);
 
-        Skip_Spaces
+    Skip_Spaces
 
-        Node *var = Get_Var(file, program, false);
-        if (var == NULL) SyntaxError(file, "Variable");
+    Node *var = Get_Var(file, program, false);
+    if (var == NULL) SyntaxError(file, "Variable");
 
-        Skip_Spaces
+    Skip_Spaces
 
-        if (!comp(file->str, equal_sign, 1, file->p)) SyntaxError(file, equal_sign);
-        file->p += strlen(equal_sign);
+    if (!comp(file->str, equal_sign, 1, file->p)) SyntaxError(file, equal_sign);
+    file->p += strlen(equal_sign);
 
-        Skip_Spaces
-        
-        Node *val = NULL;
+    Skip_Spaces
+    
+    Node *val = NULL;
 
-        if (comp(file->str, in_func, 2, file->p)) val = Get_IN(file, program);
-        else val = Get_Sum(file, program);
+    if (comp(file->str, in_func, 2, file->p)) val = Get_IN(file, program);
+    else val = Get_Sum(file, program);
 
-        if (val == NULL) SyntaxError(file, "Equation");
+    if (val == NULL) SyntaxError(file, "Equation");
 
-        solve(val, NULL, NULL);
-        
-        Skip_Spaces
+    solve(val, NULL, NULL);
+    
+    Skip_Spaces
 
-        if (!comp(file->str, EOL, 1, file->p)) SyntaxError(file, EOL);
-        file->p += strlen(EOL);
+    if (!comp(file->str, EOL, 1, file->p)) SyntaxError(file, EOL);
+    file->p += strlen(EOL);
 
-        Skip_Spaces    
+    Skip_Spaces    
 
-        Add_Branch(ans, var, LEFT);
-        Add_Branch(ans, val, RIGHT);
+    Add_Branch(ans, var, LEFT);
+    Add_Branch(ans, val, RIGHT);
 
-        var->eq->value = val->eq->value;
-        
-        if (program->free == program->var_num) {
-            program->variables = (Node **) realloc(program->variables, program->var_num * 2 * sizeof(Node *));
-            program->var_num *= 2;
-        }
-        
-        program->variables[program->free] = var;
-        program->free++;
-
-        return ans;
-
+    var->eq->value = val->eq->value;
+    
+    if (program->free == program->var_num) {
+        program->variables = (Node **) realloc(program->variables, program->var_num * 2 * sizeof(Node *));
+        program->var_num *= 2;
     }
+    
+    program->variables[program->free] = var;
+    program->free++;
+
+    return ans;
+
+    
 }
 
 Node *Get_Grammar(FileInput *file) {
@@ -781,17 +779,18 @@ Node *Get_Body(FileInput *file, Program *program) {
 
     int i = 0;
 
-    while (comp(file->str, if_func, 2, file->p) || comp(file->str, out_func, 3, file->p) || 
-          comp(file->str, change_func, 6, file->p) || comp(file->str, while_func, 3, file->p)) {
+    
+
+    while (!comp(file->str, close_figure, 2, file->p) && !comp(file->str, stop_sign, 2, file->p)) {
         if (i == 0) {
             Node *temp = NULL;
             
             Skip_Spaces
 
             if (comp(file->str, if_func, 2, file->p)) temp = Get_IF(file, program);
-            else if (comp(file->str, change_func, 6, file->p)) temp = Get_change(file, program);
+            else if (comp(file->str, out_func, 6, file->p)) temp = Get_OUT(file, program);
             else if (comp(file->str, while_func, 6, file->p)) temp = Get_WHILE(file, program);
-            else temp = Get_OUT(file, program);
+            else temp = Get_change(file, program);
             
             Skip_Spaces
 
@@ -807,8 +806,9 @@ Node *Get_Body(FileInput *file, Program *program) {
             Skip_Spaces
             
             if (comp(file->str, if_func, 2, file->p)) temp = Get_IF(file, program);
-            else if (comp(file->str, change_func, 6, file->p)) temp = Get_change(file, program);
-            else temp = Get_OUT(file, program);
+            else if (comp(file->str, out_func, 6, file->p)) temp = Get_OUT(file, program);
+            else if (comp(file->str, while_func, 6, file->p)) temp = Get_WHILE(file, program);
+            else temp = Get_change(file, program);
             
             Skip_Spaces
 
