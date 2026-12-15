@@ -33,6 +33,7 @@ Node            *Get_word               (FileInput *file, Assembly *ass);
 Node            *Get_node               (FileInput *file, Assembly *ass);
 Node            *Get_Tree               (FileInput *file, Assembly *ass);
 bool            comp                    (FileInput *file, const char *ref);
+bool            is_Var                  (char *name);
 void            SyntaxError             (FileInput *file, const char *expected);
 char            *read_file              (const char *filename);
 FileInput       *FileInput_Init         (const char *str);
@@ -40,6 +41,8 @@ Assembly        *Assembly_Init          ();
 Variable_ass    *Variable_Init          (const char *name, int pointer);
 void            transfer_to_assembler   (FILE *fp, Node *node, Assembly *ass);
 void            Add_Var                 (Assembly *ass, Variable_ass *var);
+void            print_if                (FILE *fp, Node *node, Assembly *ass);
+
 
 int in_Ass(Assembly *ass, const char *name) {
 
@@ -92,6 +95,21 @@ bool comp(FileInput *file, const char *ref) {
     return true;
 }
 
+bool is_Var(char *name) {
+    if (!(strcmp(name, in_func_reverse) == 0)    && !(strcmp(name, out_func_reverse) == 0)     && !(strcmp(name, if_func_reverse) == 0) && 
+        !(strcmp(name, while_func_reverse) == 0) && !(strcmp(name, plus_sign_reverse) == 0)    && !(strcmp(name, minus_sign_reverse) == 0) && 
+        !(strcmp(name, equal_sign_reverse) == 0) && !(strcmp(name, mul_sign_reverse) == 0)     && !(strcmp(name, div_sign_reverse) == 0) && 
+        !(strcmp(name, pow_sign_reverse) == 0)   && !(strcmp(name, conductor) == 0)            && !(strcmp(name, main_conductor) == 0) && 
+        !(strcmp(name, variables) == 0)          && !(strcmp(name, body) == 0)                 && !(strcmp(name, equal_compare_reverse) == 0) &&
+        !(strcmp(name, less_equal_reverse) == 0) && !(strcmp(name, bigger_equal_reverse) == 0) && !(strcmp(name, less_reverse) == 0) && 
+        !(strcmp(name, bigger_reverse) == 0)) {
+
+        return true;
+    }
+
+    return false;
+}
+
 Node *Get_word(FileInput *file, Assembly *ass) {
 
     
@@ -102,35 +120,28 @@ Node *Get_word(FileInput *file, Assembly *ass) {
     char *name = (char *) calloc(max_com_size, sizeof(char));
     int i = 0;    
 
-    bool was_var = false;
 
-    if ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || comp(file, plus_sign_reverse) ||
-        comp(file, minus_sign_reverse) || comp(file, equal_sign_reverse) ||comp(file, mul_sign_reverse) ||
-        comp(file, mul_sign_reverse) ||comp(file, div_sign_reverse) ||comp(file, pow_sign_reverse) ||
-        '0' <= sym && sym <= '9') {
-        was_var = true;
+    name[i] = sym;
+    i++;
+    file->p++;
+
+    while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || comp(file, plus_sign_reverse) ||
+    comp(file, minus_sign_reverse) || comp(file, equal_sign_reverse) ||comp(file, mul_sign_reverse) ||
+    comp(file, mul_sign_reverse) ||comp(file, div_sign_reverse) ||comp(file, pow_sign_reverse) ||
+    '0' <= sym && sym <= '9' || comp(file, equal_compare_reverse) || comp(file, less_equal_reverse) ||
+    comp(file, bigger_equal_reverse) || comp(file, less_reverse) || comp(file, bigger_reverse)) {
+
         name[i] = sym;
-        i++;
         file->p++;
-
-        while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || '0' <= sym && sym <= '9' || sym == '_') {
-
-            name[i] = sym;
-            file->p++;
-            i++;
-        }
-
+        i++;
     }
+
 
     if ('0' <= name[0] && name[0] <= '9') {
         ans->eq->type = VALUE;
         ans->eq->value = atof(name);
 
-    } else if (!(strcmp(name, in_func_reverse) == 0)    && !(strcmp(name, out_func_reverse) == 0)  && !(strcmp(name, if_func_reverse) == 0) && 
-               !(strcmp(name, while_func_reverse) == 0) && !(strcmp(name, plus_sign_reverse) == 0) && !(strcmp(name, minus_sign_reverse) == 0) && 
-               !(strcmp(name, equal_sign_reverse) == 0) && !(strcmp(name, mul_sign_reverse) == 0)  && !(strcmp(name, div_sign_reverse) == 0) && 
-               !(strcmp(name, pow_sign_reverse) == 0)   && !(strcmp(name, conductor) == 0)         && !(strcmp(name, main_conductor) == 0) && 
-               !(strcmp(name, variables) == 0)          && !(strcmp(name, body) == 0)) {
+    } else if (is_Var(name))  {
         
         ans->eq->type = VARIABLE;
         ans->eq->variable = OTHER;
@@ -145,7 +156,6 @@ Node *Get_word(FileInput *file, Assembly *ass) {
 
     ans->val = name;
 
-    if (was_var == false) return NULL;
 
     return ans;
 
@@ -292,38 +302,104 @@ char *read_file(const char *filename) {
 
 //--------------------------------------------------------------------------------------
 
+void print_if(FILE *fp, Node *node, Assembly *ass) {
+    ass->jmp_amount += 1;
+    int jump = ass->jmp_amount;
+
+    transfer_to_assembler(fp, node->left->left, ass);
+    transfer_to_assembler(fp, node->left->right,  ass);
+
+
+    if (strcmp(node->left->val, equal_compare_reverse) == 0) {
+        fprintf(fp, "JMPE %d\n", 2 * jump);
+
+    } else if (strcmp(node->left->val, less_equal_reverse) == 0) {
+        fprintf(fp, "JMPAE %d\n", 2 * jump);
+
+    } else if (strcmp(node->left->val, bigger_equal_reverse) == 0) {
+        fprintf(fp, "JMPBE %d\n", 2 * jump);
+        
+    } else if (strcmp(node->left->val, less_reverse) == 0) {
+        fprintf(fp, "JMPA %d\n", 2 * jump);
+        
+    } else if (strcmp(node->left->val, bigger_reverse) == 0) {
+        fprintf(fp, "JMPB %d\n", 2 * jump);
+        
+    }
+
+    fprintf(fp, "JMP %d\n", 2 * jump + 1);
+
+    fprintf(fp, ":%d\n", 2 * jump);
+    transfer_to_assembler(fp, node->right, ass);
+
+    fprintf(fp, ":%d\n\n", 2 * jump + 1);
+}
+
+void print_while(FILE *fp, Node *node, Assembly *ass) {
+    ass->jmp_amount += 1;
+    int jump = ass->jmp_amount;
+
+   
+    fprintf(fp, "\n\n\n\n");
+    
+    
+    fprintf(fp, "JMP %d\n", 2 * jump + 1);
+    fprintf(fp, ":%d\n", 2 * jump);
+    transfer_to_assembler(fp, node->right, ass);
+
+    fprintf(fp, ":%d\n", 2 * jump + 1);
+
+    transfer_to_assembler(fp, node->left->left, ass);
+    transfer_to_assembler(fp, node->left->right, ass);
+    
+    if (strcmp(node->left->val, equal_compare_reverse) == 0) {
+        fprintf(fp, "JMPE %d\n", 2 * jump);
+
+    } else if (strcmp(node->left->val, less_equal_reverse) == 0) {
+        fprintf(fp, "JMPAE %d\n", 2 * jump);
+
+    } else if (strcmp(node->left->val, bigger_equal_reverse) == 0) {
+        fprintf(fp, "JMPBE %d\n", 2 * jump);
+        
+    } else if (strcmp(node->left->val, less_reverse) == 0) {
+        fprintf(fp, "JMPA %d\n", 2 * jump);
+        
+    } else if (strcmp(node->left->val, bigger_reverse) == 0) {
+        fprintf(fp, "JMPB %d\n", 2 * jump);
+        
+    } else {
+        printf(RED "\n\nUNKNOWN OPERATOR: %s\n\n" WHITE, node->left->val);
+    }
+    
+    fprintf(fp, "\n\n\n\n");
+
+    
+}
+
 void transfer_to_assembler(FILE *fp, Node *node, Assembly *ass) {
+
+    // fprintf(fp, "$%s$\n", node->val);
     
     if (strcmp(node->val, out_func_reverse) == 0) {
-        fprintf(fp, "PUSH %d\n", in_Ass(ass, node->left->val));
-        fprintf(fp, "POP c\n");
-        fprintf(fp, "PUSHm [c]\n");
-        fprintf(fp, "OUT\n\n");
+        if (node->left->eq->type == VARIABLE) {
+            fprintf(fp, "PUSH %d\n", in_Ass(ass, node->left->val));
+            fprintf(fp, "POP c\n");
+            fprintf(fp, "PUSHm [c]\n");
+            fprintf(fp, "OUT\n\n");
+        } else {
+            fprintf(fp, "PUSH %s\n", node->left->val);
+            fprintf(fp, "OUT\n\n");
+
+        }
 
     } else if (strcmp(node->val, in_func_reverse) == 0) {
         fprintf(fp, "IN\n\n");
 
     } else if (strcmp(node->val, if_func_reverse) == 0) {
-        fprintf(fp, "PUSH 0\n");
-        transfer_to_assembler(fp, node->left,  ass);
-        fprintf(fp, "JMPAE %d\n", 2 * ass->jmp_amount);
-        fprintf(fp, "JMP %d\n", 2 * ass->jmp_amount + 1);
-        fprintf(fp, ":%d\n", 2 * ass->jmp_amount);
-        transfer_to_assembler(fp, node->right, ass);
-        fprintf(fp, ":%d\n\n", 2 * ass->jmp_amount + 1);
-        ass->jmp_amount += 1;
+        print_if(fp, node, ass);
 
     } else if (strcmp(node->val, while_func_reverse) == 0) {
-        printf("!");
-        fprintf(fp, ":%d\n", 2 * ass->jmp_amount);
-        fprintf(fp, "PUSH 0\n");
-        transfer_to_assembler(fp, node->left,  ass);
-        fprintf(fp, "JMPB %d\n", 2 * ass->jmp_amount + 1);
-        transfer_to_assembler(fp, node->right, ass);
-        fprintf(fp, "JMP %d\n", 2 * ass->jmp_amount);
-        fprintf(fp, ":%d\n", 2 * ass->jmp_amount + 1);
-        printf("!");
-        ass->jmp_amount += 1;
+        print_while(fp, node, ass);
 
     } else if (strcmp(node->val, plus_sign_reverse) == 0) {
         if (node->left  != NULL)  transfer_to_assembler(fp, node->left,  ass);
@@ -347,7 +423,6 @@ void transfer_to_assembler(FILE *fp, Node *node, Assembly *ass) {
 
     } else if (strcmp(node->val, equal_sign_reverse) == 0) {
         if (node->right != NULL) transfer_to_assembler(fp, node->right, ass);
-        printf("\n\n\n<%s>\n\n\n", node->left->val);
         fprintf(fp, "PUSH %d\n", in_Ass(ass, node->left->val));
         fprintf(fp, "POP a\n");
         fprintf(fp, "POPm [a]\n\n");
@@ -381,14 +456,15 @@ int main() {
     printf("<%s>", data);
 
     FileInput *file = FileInput_Init(data);
-    printf(GREEN "\n\nDONE\n\n" WHITE);
+    printf(GREEN "\n\nREAD_FILE\n\n" WHITE);
 
     Node *ans = Get_Tree(file, ass);
-    printf(GREEN "\n\nDONE\n\n" WHITE);
+    printf(GREEN "\n\nBUILD_TREE\n\n" WHITE);
     assert(ans != NULL);
     Ass_Dump(ass);
 
     update_html(dmp, ans);
+    printf(GREEN "\n\nDUMPED_TREE\n\n" WHITE);
 
     FILE *fp = fopen(output_file, "w");
     if (fp == NULL) perror(RED "\n\nUNABLE TO OPEN FILE\n\n" WHITE);

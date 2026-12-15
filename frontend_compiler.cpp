@@ -14,6 +14,7 @@
 
 Node *Get_Grammar   (FileInput *file);
 Node *Get_Number    (FileInput *file);
+Node *Get_Condition (FileInput *file, Program *program);
 Node *Get_Sum       (FileInput *file, Program *program);
 Node *Get_Mul       (FileInput *file, Program *program);
 Node *Get_Brackets  (FileInput *file, Program *program);
@@ -102,6 +103,60 @@ void SyntaxError(FileInput *file, const char *expected = "\0") {
 }
 
 //-------------------------------------------------------------------------------------------------------------
+
+Node *Get_Condition(FileInput *file, Program *program) {
+    Skip_Spaces
+
+    Node *left_E = Get_Sum(file, program);
+
+    Skip_Spaces
+    Node *comp_node = NULL;
+
+    if (comp(file->str, equal_compare, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, EQUAL_COMP, 0, NONE_VAR);
+        comp_node = node_Init("==", eq);
+        file->p += strlen(equal_compare);
+
+    } else if (comp(file->str, less_equal, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, LESSE, 0, NONE_VAR);
+        comp_node = node_Init("<=", eq);
+        file->p += strlen(less_equal);
+
+    } else if (comp(file->str, bigger_equal, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, BIGGERE, 0, NONE_VAR);
+        comp_node = node_Init(">=", eq);
+        file->p += strlen(bigger_equal);
+
+    } else if (comp(file->str, less_equal, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, LESSE, 0, NONE_VAR);
+        comp_node = node_Init("<=", eq);
+        file->p += strlen(less_equal);
+
+    } else if (comp(file->str, less, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, LESS, 0, NONE_VAR);
+        comp_node = node_Init("<", eq);
+        file->p += strlen(less);
+
+    } else if (comp(file->str, bigger, 2, file->p)) {
+        Equation *eq = Eq_Init(OPERATOR, BIGGER, 0, NONE_VAR);
+        comp_node = node_Init(">", eq);
+        file->p += strlen(bigger);
+
+    } else {
+        SyntaxError(file, "Compare Sign");
+    }
+
+    Skip_Spaces
+
+    Node *right_E = Get_Sum(file, program);
+
+    Skip_Spaces
+
+    Add_Branch(comp_node, left_E,  LEFT);
+    Add_Branch(comp_node, right_E, RIGHT);
+
+    return comp_node;
+}
 
 Node *Get_OUT(FileInput *file, Program *program) {
     Skip_Spaces
@@ -211,7 +266,7 @@ Node *Get_IF(FileInput *file, Program *program) {
 
         Skip_Spaces
 
-        Node *condition = Get_Sum(file, program);
+        Node *condition = Get_Condition(file, program);
 
         if (condition == NULL) SyntaxError(file, "Condition");
 
@@ -262,7 +317,7 @@ Node *Get_WHILE(FileInput *file, Program *program) {
 
         Skip_Spaces
 
-        Node *condition = Get_Sum(file, program);
+        Node *condition = Get_Condition(file, program);
 
         if (condition == NULL) SyntaxError(file, "Condition");
 
@@ -1069,6 +1124,21 @@ void create_tree_txt(Node *root, FILE *fp) {
 
     } else if (strcmp(root->val, pow_sign) == 0) {
         fprintf(fp, pow_sign_reverse);
+
+    } else if (strcmp(root->val, equal_compare) == 0) {
+        fprintf(fp, equal_compare_reverse);
+
+    } else if (strcmp(root->val, less_equal) == 0) {
+        fprintf(fp, less_equal_reverse);
+
+    } else if (strcmp(root->val, bigger_equal) == 0) {
+        fprintf(fp, bigger_equal_reverse);
+
+    } else if (strcmp(root->val, less) == 0) {
+        fprintf(fp, less_reverse);
+
+    } else if (strcmp(root->val, bigger) == 0) {
+        fprintf(fp, bigger_reverse);
 
     } else if (root->eq->type != OPERATOR) {
         fprintf(fp, "%s", root->val);

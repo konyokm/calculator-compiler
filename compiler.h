@@ -34,6 +34,12 @@ const char *mul_sign =      "*";            // *
 const char *div_sign  =     "/";            // /
 const char *pow_sign  =     "^";            // ^
 
+const char *equal_compare = "==";           // ==
+const char *less_equal =    ">=";           // >=
+const char *bigger_equal =  "<=";           // <=
+const char *less  =         "<";            // <
+const char *bigger  =       ">";            // >
+
 
          
 

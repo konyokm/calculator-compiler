@@ -14,19 +14,12 @@ PUSH 2
 POP a
 POPm [a]
 
-:0
-PUSH 0
-PUSH 1
-POP b
-PUSHm [b]
 
-PUSH 0
-POP b
-PUSHm [b]
 
-SUB
 
-JMPB 1
+
+JMP 3
+:2
 PUSH 2
 POP b
 PUSHm [b]
@@ -52,8 +45,33 @@ PUSH 1
 POP a
 POPm [a]
 
-JMP 0
-:1
+PUSH 1
+POP b
+PUSHm [b]
+
+PUSH 3
+JMPE 4
+JMP 5
+:4
+PUSH 67
+OUT
+
+:5
+
+:3
+PUSH 0
+POP b
+PUSHm [b]
+
+PUSH 1
+POP b
+PUSHm [b]
+
+JMPBE 2
+
+
+
+
 PUSH 2
 POP c
 PUSHm [c]

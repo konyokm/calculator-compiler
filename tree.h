@@ -32,6 +32,12 @@ enum OPERATOR_TYPE {
     IF = 9,
     IN = 10,
     WHILE = 11,
+
+    EQUAL_COMP = 12,
+    LESSE = 13,
+    BIGGERE = 14,
+    LESS = 15,
+    BIGGER = 16
 };
 
 enum VARIABLE_TYPE {
@@ -140,6 +146,12 @@ const char *minus_sign_reverse =    "-";
 const char *mul_sign_reverse =      "*";           
 const char *div_sign_reverse  =     "/";           
 const char *pow_sign_reverse  =     "^";  
+
+const char *equal_compare_reverse = "==";  
+const char *less_equal_reverse =    ">=";  
+const char *bigger_equal_reverse =  "<=";  
+const char *less_reverse  =         "<";   
+const char *bigger_reverse  =       ">";   
 
 //----------------------------------------------------------------------------------------------------------
 
