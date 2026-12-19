@@ -1,0 +1,20 @@
+
+
+aeyrwbz change_pointer ( x ) {
+    
+    gthtvtyyfz y = *x + 5;
+
+    dthyenm y;
+}
+
+aeyrwbz main () {
+
+    gthtvtyyfz x = 43;
+
+    x = change_pointer(&x);
+
+    dsdjl x;
+
+}
+
+$

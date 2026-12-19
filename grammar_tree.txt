@@ -1,0 +1,3 @@
+Get_Tree    ::= {node}
+node        ::= [word] | ['?' word '?'] [{node} {node}] | ['nill']
+word        ::= ['*'|'&'] 'A'-'Z'|'a'-'z'['A'-'Z'|'a'-'z'|'0'-'9']*

@@ -1,0 +1,83 @@
+
+
+def D ( a , b , c ) {
+
+    var D_ret = b * b - 4 * a * c ;
+
+    return D_ret ;
+
+}
+
+def x_1 ( a , b , c ) {
+
+    var D_ret = D ( a , b , c ) ;
+    var x1 = 0 ;
+
+
+    if (a == 0) {
+        if (b == 0) {
+            return 67;
+        }
+
+        return (0 - c) / b;
+    }
+
+    if ( D_ret < 0 ) {
+        return 67 ;
+    }
+
+    if ( D_ret >= 0 ) {
+        D_ret = D_ret ^ ( 1 / 2 ) ;
+    }
+
+
+    x1 = ( 0 - b + D_ret ) / ( 2 * a ) ;
+
+    return x1 ;
+
+}
+
+def x_2 ( a , b , c ) {
+
+    var D_ret = D ( a , b , c ) ;
+    var x1 = 0 ;
+
+
+    if (a == 0) {
+        if (b == 0) {
+            return 67;
+        }
+        
+        return (0 - c) / b;
+    }
+
+    if ( D_ret < 0 ) {
+        return 67 ;
+    }
+
+    if ( D_ret >= 0 ) {
+        D_ret = D_ret ^ ( 1 / 2 ) ;
+    }
+
+
+    x1 = ( 0 - b - D_ret ) / ( 2 * a ) ;
+
+    return x1 ;
+
+}
+
+def main ( ) {
+
+    var a = in ;
+    var b = in ;
+    var c = in ;
+
+    var x1 = x_1 ( a , b , c ) ;
+    var x2 = x_2 ( a , b , c ) ;
+
+    out x1 ;
+    out x2 ;
+
+}
+
+$

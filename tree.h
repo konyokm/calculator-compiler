@@ -15,29 +15,33 @@ enum EQUATION_TYPE {
     VARIABLE =  1,
     OPERATOR =  2,
     CONDUCTOR = 3,
+    FUNCTION  = 4,
 };
 
 enum OPERATOR_TYPE {
-    NONE_OP = 0,
+    NONE_OP =    0,
 
-    ADD = 1,
-    SUB = 2,
-    MUL = 3,
-    DIV = 4,
-    LOG = 5,
-    POW = 6,
+    ADD =        1,
+    SUB =        2,
+    MUL =        3,
+    DIV =        4,
+    LOG =        5,
+    POW =        6,
 
-    EQUAL = 7,
-    OUT = 8,
-    IF = 9,
-    IN = 10,
-    WHILE = 11,
+    EQUAL =      7,
+    OUT =        8,
+    IF =         9,
+    IN =         10,
+    WHILE =      11,
 
     EQUAL_COMP = 12,
-    LESSE = 13,
-    BIGGERE = 14,
-    LESS = 15,
-    BIGGER = 16
+    LESSE =      13,
+    BIGGERE =    14,
+    LESS =       15,
+    BIGGER =     16,
+    
+    RETURN =     17,
+    CALL =       18,
 };
 
 enum VARIABLE_TYPE {
@@ -48,7 +52,10 @@ enum VARIABLE_TYPE {
     Y = 2, 
     Z = 3,
 
-    OTHER = -1,
+    OTHER =     -1,
+    ARGUMENT =  -2,
+    POINTER =   -3,
+    VALUE_P =   -4,
 };
 
 
@@ -58,6 +65,11 @@ struct Equation {
     OPERATOR_TYPE   op_type;
     double          value;
     VARIABLE_TYPE   variable;
+};
+
+struct Token {
+    Equation    *eq;
+    const char  *name;
 };
 
 struct Node {
@@ -113,11 +125,11 @@ struct Node {
 
 //----------------------------------------------------------------------------------------------------------
 
-const size_t min_tree_size =    8;
-const size_t resize_coef =      2;
-char def_value[]      =         "Some text here :)";
-const int dump_sep =            60;
-const int max_str_len =         50;
+const       size_t min_tree_size =      8;
+const       size_t resize_coef =        2;
+char        def_value[]      =          "Some text here :)";
+const int   dump_sep =                  60;
+const int   max_str_len =               50;
 
 //----------------------------------------------------------------------------------------------------------
 
@@ -126,20 +138,25 @@ const char *out_func_reverse =      "out";
 const char *if_func_reverse =       "if";     
 const char *while_func_reverse =    "while";                    
 const char *var_func_reverse =      "var";                                  
-const char *change_func_reverse =   "change";  
+const char *change_func_reverse =   "change";                            
+const char *ret_reverse =           "ret";  
                                   
 const char *conductor =             "CONDUCTOR";                                   
-const char *body =                  "BODY";                                   
+const char *body =                  "BODY";                                       
+const char *func_conductor =        "FUNC";                                 
 const char *main_conductor =        "MAIN";                                    
-const char *variables =             "VARIABLES";                                
+const char *variables =             "VARIABLES";                                  
+const char *arguments =             "ARGUMENTS";                                
 
-const char *equal_sign_reverse =    "=";                                
+const char *equal_sign_reverse =    "=";                              
 const char *open_brakets_reverse =  "(";                                    
 const char *close_brakets_reverse = ")";                                 
 const char *open_figure_reverse  =  "{";                      
 const char *close_figure_reverse  = "}";                      
 const char *EOL_reverse =           ";";                                      
-const char *stop_sign_reverse =     "$"; 
+const char *stop_sign_reverse =     "$";                                  
+const char *pointer_sign_reverse =  "&";                                  
+const char *value_sign_reverse =    "*"; 
 
 const char *plus_sign_reverse =     "+";  
 const char *minus_sign_reverse =    "-";            

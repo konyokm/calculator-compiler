@@ -1,21 +1,20 @@
-my name is number chika-chika in my shoes just to see FACK
-my name is i chika-chika 1 FACK
-my name is ans chika-chika 1 FACK
 
-kinda feels like deja vu to seize number >= i let it slip under the influence
-    ans chika-chika ans * i FACK
-    i chika-chika i summa-lumma 1 FACK
 
-    if you had one shot or one opportunity to seize i == 3 let it slip under the influence
-        guess who's back 67 FACK
-    cleaning out my closet
+aeyrwbz change_pointer ( x ) {
+    
+    gthtvtyyfz y = *x + 5;
 
-    if you had one shot or one opportunity to seize i > 3 let it slip under the influence
-        guess who's back 67 FACK
-    cleaning out my closet
+    dthyenm y;
+}
 
-cleaning out my closet
+aeyrwbz main () {
 
-guess who's back ans FACK
+    gthtvtyyfz x = 43;
 
-i'm just playing ladies you know i love you
+    x = change_pointer(&x);
+
+    dsdjl x;
+
+}
+
+$

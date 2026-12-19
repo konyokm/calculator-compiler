@@ -1,10 +1,6 @@
 #include "tree.h"
 
-#define sym file->str[file->p] 
 
-#define Skip_Spaces while (isspace(sym)) {\
-                        file->p++;\
-                    }
 
 
 
@@ -13,22 +9,27 @@ const int max_com_size =    64;
 const int max_var_num =     10;
 const char txt_name[] =     "backend_output.txt";
 
-const char *in_func =       "in my shoes just to see";                      // in
-const char *out_func =      "guess who's back";                             // out
-const char *if_func =       "if you had one shot or one opportunity";       // if
-const char *while_func =    "kinda feels like deja vu";                     // while
-const char *var_func =      "my name is";                                   // var
-const char *change_func =   "smack that";                                   // change
+const char *in_func =       "ddtcnb";       // in
+const char *out_func =      "dsdjl";        // out
+const char *if_func =       "tckb";         // if
+const char *while_func =    "gjrf";         // while
+const char *var_func =      "gthtvtyyfz";   // var
+const char *change_func =   "smack that";   // change
+const char *func =          "aeyrwbz";      // def
+const char *ret =           "dthyenm";      // return
 
-const char *equal_sign =    "chika-chika";                                  // =
-const char *open_brakets =  "to seize";                                     // (
-const char *close_brakets = "let it slip";                                  // )
-const char *open_figure  =  "under the influence";                          // {
-const char *close_figure  = "cleaning out my closet";                       // }
-const char *EOL =           "FACK";                                         // ;
-const char *stop_sign =     "i'm just playing ladies you know i love you";  // $
+const char *equal_sign =    "=";            // =
+const char *separator =     ",";            // ,
+const char *open_brakets =  "(";            // (
+const char *close_brakets = ")";            // )
+const char *open_figure  =  "{";            // {
+const char *close_figure  = "}";            // }
+const char *EOL =           ";";            // ;
+const char *stop_sign =     "$";            // $
+const char *pointer_sign =  "&";            // &
+const char *value_sign =    "*";            // *
 
-const char *plus_sign =     "summa-lumma";  // +
+const char *plus_sign =     "+";            // +
 const char *minus_sign =    "-";            // -
 const char *mul_sign =      "*";            // *
 const char *div_sign  =     "/";            // /
@@ -41,24 +42,19 @@ const char *less  =         "<";            // <
 const char *bigger  =       ">";            // >
 
 
-         
+struct LexyGraph {
+    Node        **nodes;
+
+    int         nodes_num;
+    int         free;
+};
 
 
 struct Variable {
-    Node *name_node;
-    Node *value_node;
+    Node   *name_node;
+    Node   *value_node;
 
-    char    *name;
-    double  value;
+    char   *name;
+    double value;
 };
 
-struct Program {
-    Node    **variables;
-    int     var_num;
-    int     free;
-};
-
-struct FileInput {
-    const char  *str;
-    int         p;
-};

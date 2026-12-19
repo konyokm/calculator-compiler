@@ -4,27 +4,66 @@
 #include <time.h>
 #include <stdlib.h>
 #include <math.h>
+#include "compiler.h"
 
 // #define ONDEBUG
 #define HTML
 
-#include "compiler.h"
+#define sym file->token[file->p]->name[token_i] 
+
+#define Skip_Spaces while (isspace(sym)) {\
+                        file->p++;\
+                    }
 
 
+#define LINE printf("%d\n", __LINE__);
+
+#define PRINT_NEXT_WORD     char temp_str[60] = {};                         \
+                            sscanf(file->token->name + file->p, "%s", temp_str);    \
+                            printf("\n(%s)\n", temp_str);
+
+struct Program {
+    Node        **variables;
+    const char  *name;
+
+    int         argument_num;
+
+    int         var_num;
+    int         free;
+};
+
+struct FileInput {
+    Token  **token; 
+    int    p;
+};
+
+struct Lexer {
+    Token   **arr;
+    int     arr_size;
+    int     free;
+};
+
+struct Functions {
+    Program     **programs; 
+
+    int         program_num;
+    int         free;
+};
 
 Node *Get_Grammar   (FileInput *file);
 Node *Get_Number    (FileInput *file);
-Node *Get_Condition (FileInput *file, Program *program);
-Node *Get_Sum       (FileInput *file, Program *program);
-Node *Get_Mul       (FileInput *file, Program *program);
-Node *Get_Brackets  (FileInput *file, Program *program);
-Node *Get_Var_Init  (FileInput *file, Program* program);
-Node *Get_Body      (FileInput *file, Program *program);
-Node *Get_OUT       (FileInput *file, Program *program);
+Node *Get_Func      (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Condition (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Sum       (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Mul       (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Brackets  (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Var_Init  (FileInput *file, Program *program, Functions *funcs);
+Node *Get_Body      (FileInput *file, Program *program, Functions *funcs);
+Node *Get_OUT       (FileInput *file, Program *program, Functions *funcs);
+Node *Get_IF        (FileInput *file, Program *program, Functions *funcs);
+Node *Get_WHILE     (FileInput *file, Program *program, Functions *funcs);
+Node *Get_change    (FileInput *file, Program *program, Functions *funcs);
 Node *Get_IN        (FileInput *file, Program *program);
-Node *Get_IF        (FileInput *file, Program *program);
-Node *Get_WHILE     (FileInput *file, Program *program);
-Node *Get_change    (FileInput *file, Program *program);
 Node *Get_Var       (FileInput *file, Program *program, bool init);
 
 void SyntaxError    (FileInput *file, const char *expected);
@@ -32,21 +71,78 @@ void Simplifier     (Node *root, Node *node, HTML_Dump *dmp, LATEX_Dump *tex_dmp
 Node *solve         (Node *root, HTML_Dump *dmp, LATEX_Dump *tex_dmp);
 
 Program     *Program_init   ();
+Functions   *Function_init  ();
+Lexer       *Lexer_Init     ();
+Token       *Token_Init     (Equation *eq, const char *name);
+
+Node        *Find_var       (Program *program, char *name);
+void        Add_Var         (Program *program, Node *node);
+
+void        Add_Program     (Functions *funcs, Program *program);
+bool        in_funcs        (Functions *funcs, Node *node);
+
 bool        comp            (const char *buff, const char *ref, int ref_size, int offset);
+bool        is_Call         (FileInput *file, Program *program);
 
 //---------------------------------------------------------------------------------------------------------------
 
-bool comp(const char *buff, const char *ref, int ref_size, int offset) {
+bool in_funcs(Functions *funcs, Node *node) {
+    
+    for (int i = 0; i < funcs->free; i++) {
 
-    int size = strlen(ref);
+        if (strcmp(funcs->programs[i]->name, node->val) == 0) {
 
-    for(int i = 0; i < size; i++) {
-        if (buff[i + offset] != ref[i]) {
-            return false;
+            return true;
         }
     }
 
-    return true;
+    return false;
+}
+
+bool comp(FileInput *file, const char *ref) {
+    printf("<%s> - <%s>\n", file->token[file->p]->name, ref);
+    return strcmp(file->token[file->p]->name, ref) == 0 ? 1 : 0;
+}
+
+bool is_Call(FileInput *file, Program *program) {
+
+    
+    bool is_call_func = false;
+
+    char *word = (char *) calloc(max_str_len, sizeof(char));
+
+    sscanf(file->token[file->p]->name, "%s", word);
+    printf("\n<%s> -- word\n", word);
+
+    Node *word_node = NULL;
+
+    if (word != NULL) word_node = Find_var(program, word);
+
+    if (word_node != NULL && word_node->eq->type == FUNCTION) is_call_func = true;
+     
+
+    return is_call_func;
+
+}
+
+Lexer *Lexer_Init() {
+
+    Lexer *lexer = (Lexer *) calloc(1, sizeof(Lexer));
+
+    lexer->arr_size = 64;
+    lexer->arr = (Token **) calloc(lexer->arr_size, sizeof(Token *));
+    lexer->free = 0;
+
+    return lexer;
+}
+
+Token *Token_Init(Equation *eq, const char *name) {
+    Token *ans = (Token *) calloc(1, sizeof(Token));
+
+    ans->eq = eq;
+    ans->name = name;
+
+    return ans;
 }
 
 Program *Program_init() {
@@ -54,7 +150,8 @@ Program *Program_init() {
 
     // Variable *arr = (Variable *) calloc(max_var_num, sizeof(Variable));
     Node **arr = (Node **) calloc(max_var_num, sizeof(Node *));
-
+    
+    ans->name = (char *) calloc(max_str_len, sizeof(char));
     ans->var_num =   max_var_num;
     ans->variables = arr;
     ans->free =      0;
@@ -62,17 +159,50 @@ Program *Program_init() {
     return ans;
 }
 
+Functions *Function_init () {
+    Functions *ans = (Functions *) calloc(1, sizeof(Functions));
+
+    // Variable *arr = (Variable *) calloc(max_var_num, sizeof(Variable));
+    Program **arr = (Program **) calloc(2, sizeof(Program *));
+
+    ans->program_num =   2;
+    ans->programs =      arr;
+    ans->free =          0;
+
+    return ans;
+}
+
 void Program_Dump(Program *program) {
     printf(BOLD_GREEN "\n==========================================================================\n\n" WHITE);
 
-    printf(BLUE "var_num:\t%d\n"
-                "free:   \t%d\n" WHITE, program->var_num, program->free);
+    printf(BLUE "pointer:        \t%p\n"
+                "var_num:        \t%d\n"
+                "free:           \t%d\n"
+                "argument num:   \t%d\n"
+                "name:           \t%s\n" WHITE, program, program->var_num, program->free, program->argument_num, program->name);
 
     for (int i = 0; i < program->free; i++) {
         Node_dump(program->variables[i], 0, i);
     }
     printf(BOLD_GREEN "\n\n==========================================================================\n\n\n" WHITE);
 
+}
+
+void Function_Dump(Functions *funcs) {
+
+    for (int i = 0; i < funcs->free; i++) {
+        Program_Dump(funcs->programs[i]);
+    }
+    printf("%d - amount of functions\n", funcs->free);
+}
+
+void Lexer_Dump(Lexer *lexer) {
+    printf("=======================================================================================\n");
+    printf("Lexer\n");
+    for (int i = 0; i < lexer->free; i++) {
+        printf("<%s> - %d\n", lexer->arr[i]->name, strlen(lexer->arr[i]->name));
+    }
+    printf("=======================================================================================\n");
 }
 
 Node *Find_var(Program *program, char *name) {
@@ -91,7 +221,7 @@ void SyntaxError(FileInput *file, const char *expected = "\0") {
     printf(UNDERLINED_RED "\n\nWe gonna have a problem here:\n" WHITE);
 
     for (int i = 0; i < file->p; i++) {
-        printf("%c", file->str[i]);
+        printf("%s ", file->token[i]->name);
     }
 
 
@@ -102,55 +232,81 @@ void SyntaxError(FileInput *file, const char *expected = "\0") {
     abort();
 }
 
+void Add_Var(Program *program, Node *node) {
+    if (program->free == program->var_num) {
+        program->variables = (Node **) realloc(program->variables, 2 * program->var_num * sizeof(Node *));
+        program->var_num *= 2;
+    }
+
+    program->variables[program->free] = node;
+    program->free++;
+
+}
+
+void Add_Program(Functions *funcs, Program *program) {
+    if (funcs->free == funcs->program_num) {
+        funcs->programs = (Program **) realloc(funcs->programs, 2 * funcs->program_num * sizeof(Program *));
+        funcs->program_num *= 2;
+    }
+
+    funcs->programs[funcs->free] = program;
+    funcs->free++;
+}
+
+void Add_Token(Lexer *lexer, Token *token) {
+
+    if (lexer->arr_size == lexer->free) {
+        lexer->arr = (Token **) realloc(lexer->arr, 2 * lexer->arr_size * sizeof(Token *));
+    }
+
+    lexer->arr[lexer->free] = token;
+    lexer->free++;
+}
+
 //-------------------------------------------------------------------------------------------------------------
 
-Node *Get_Condition(FileInput *file, Program *program) {
-    Skip_Spaces
+Node *Get_Condition(FileInput *file, Program *program, Functions *funcs) {
 
-    Node *left_E = Get_Sum(file, program);
+    Node *left_E = Get_Sum(file, program, funcs);
 
-    Skip_Spaces
     Node *comp_node = NULL;
 
-    if (comp(file->str, equal_compare, 2, file->p)) {
+    if (comp(file, equal_compare)) {
         Equation *eq = Eq_Init(OPERATOR, EQUAL_COMP, 0, NONE_VAR);
         comp_node = node_Init("==", eq);
-        file->p += strlen(equal_compare);
+        file->p++;
 
-    } else if (comp(file->str, less_equal, 2, file->p)) {
+    } else if (comp(file, less_equal)) {
         Equation *eq = Eq_Init(OPERATOR, LESSE, 0, NONE_VAR);
         comp_node = node_Init("<=", eq);
-        file->p += strlen(less_equal);
+        file->p++;
 
-    } else if (comp(file->str, bigger_equal, 2, file->p)) {
+    } else if (comp(file, bigger_equal)) {
         Equation *eq = Eq_Init(OPERATOR, BIGGERE, 0, NONE_VAR);
         comp_node = node_Init(">=", eq);
-        file->p += strlen(bigger_equal);
+        file->p++;
 
-    } else if (comp(file->str, less_equal, 2, file->p)) {
+    } else if (comp(file, less_equal)) {
         Equation *eq = Eq_Init(OPERATOR, LESSE, 0, NONE_VAR);
         comp_node = node_Init("<=", eq);
-        file->p += strlen(less_equal);
+        file->p++;
 
-    } else if (comp(file->str, less, 2, file->p)) {
+    } else if (comp(file, less)) {
         Equation *eq = Eq_Init(OPERATOR, LESS, 0, NONE_VAR);
         comp_node = node_Init("<", eq);
-        file->p += strlen(less);
+        file->p++;
 
-    } else if (comp(file->str, bigger, 2, file->p)) {
+    } else if (comp(file, bigger)) {
         Equation *eq = Eq_Init(OPERATOR, BIGGER, 0, NONE_VAR);
         comp_node = node_Init(">", eq);
-        file->p += strlen(bigger);
+        file->p++;
 
     } else {
         SyntaxError(file, "Compare Sign");
     }
 
-    Skip_Spaces
 
-    Node *right_E = Get_Sum(file, program);
-
-    Skip_Spaces
+    Node *right_E = Get_Sum(file, program, funcs);
 
     Add_Branch(comp_node, left_E,  LEFT);
     Add_Branch(comp_node, right_E, RIGHT);
@@ -158,26 +314,92 @@ Node *Get_Condition(FileInput *file, Program *program) {
     return comp_node;
 }
 
-Node *Get_OUT(FileInput *file, Program *program) {
-    Skip_Spaces
+Node *Get_Call(FileInput *file, Program *program, Functions *funcs) {
 
-    if (comp(file->str, out_func, 3, file->p)) {
-        file->p += strlen(out_func);
+    Node *func = Get_Var(file, program, false);
+
+    if (func == NULL || !in_funcs(funcs, func)) SyntaxError(file, "Function name");
+
+    func->eq->type = VARIABLE; 
+    func->eq->op_type = CALL;
+
+    
+    printf("YA PIDOR\n");
+    if (!comp(file, open_brakets)) SyntaxError(file, open_brakets);
+    file->p++;
+
+    
+    Equation *Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+    Node *Variables_node = node_Init(arguments, Variables_eq, 0); 
+
+    Add_Branch(func, Variables_node, LEFT);
+    
+    Node *Variables_prev = NULL;
+
+    int i = 0;
+
+
+
+    while (true) {
+
+
+        if (comp(file, close_brakets)) break;
+
+
+
+        if (i != 0 && !comp(file, separator)) SyntaxError(file, separator);
+        if (i != 0 &&  comp(file, separator)) file->p++;
+
+
+        
+
+        Node *temp = Get_Sum(file, program, funcs);
+
+
+        if (i == 0) {
+            Add_Branch(Variables_node, temp, LEFT);
+            Variables_prev = Variables_node;
+
+        } else {
+            Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+            Variables_node = node_Init(arguments, Variables_eq, 0); 
+            
+
+            Add_Branch(Variables_prev, Variables_node, RIGHT);
+            Add_Branch(Variables_node, temp, LEFT);
+            
+
+            Variables_prev = Variables_node;
+        }
+
+
+
+        i++;
+    
+    }
+    file->p++;
+
+    return func;
+
+}
+
+Node *Get_OUT(FileInput *file, Program *program, Functions *funcs) {
+
+    if (comp(file, out_func)) {
+        file->p++;
 
         Equation *eq_out = Eq_Init(OPERATOR, OUT, 0, NONE_VAR);
         Node *out_node = node_Init(out_func, eq_out, 0);
 
-        Skip_Spaces
-
         Node *var = NULL;
 
-        if (comp(file->str, in_func, 2, file->p)) var = Get_IN(file, program);
-        else var = Get_Sum(file, program);
+        if (comp(file, in_func))            var = Get_IN(file, program);
+        else if (is_Call(file, program))    var = Get_Call(file, program, funcs);
+        else                                var = Get_Sum(file, program, funcs);
 
-        Skip_Spaces
 
-        if (!comp(file->str, EOL, 2, file->p)) SyntaxError(file, EOL);
-        file->p += strlen(EOL);
+        if (!comp(file, EOL)) SyntaxError(file, EOL);
+        file->p++;
 
         Add_Branch(out_node, var, LEFT);
 
@@ -185,53 +407,41 @@ Node *Get_OUT(FileInput *file, Program *program) {
     }
 }
 
-Node *Get_Var_Init(FileInput *file, Program *program) {
-    if (comp(file->str, var_func, 3, file->p)) {
-        file->p += strlen(var_func);
+Node *Get_Var_Init(FileInput *file, Program *program, Functions *funcs) {
+    if (comp(file, var_func)) {
+        file->p++;
+
 
         Equation *eq_ans = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
         Node *ans = node_Init(equal_sign, eq_ans);
 
-        Skip_Spaces
 
         Node *var = Get_Var(file, program, true);
         if (var == NULL) SyntaxError(file, "Variable");
 
-        Skip_Spaces
 
-        if (!(comp(file->str, equal_sign, 1, file->p))) SyntaxError(file, equal_sign);
-        file->p += strlen(equal_sign);
+        if (!(comp(file, equal_sign))) SyntaxError(file, equal_sign);
+        file->p++;
 
-        Skip_Spaces
 
         Node *val = NULL;
 
-        if (comp(file->str, in_func, 2, file->p)) val = Get_IN(file, program);
-        else val = Get_Sum(file, program);
+        if (comp(file, in_func))   val = Get_IN(file, program);        
+        else                       val = Get_Sum(file, program, funcs);       
+
 
         if (val == NULL) SyntaxError(file, "Equation");
-
-        solve(val, NULL, NULL);
         
-        Skip_Spaces
+        
 
-        if (!(comp(file->str, EOL, 1, file->p))) SyntaxError(file, EOL);
-        file->p += strlen(EOL);
+        if (!(comp(file, EOL))) SyntaxError(file, EOL);
+        file->p++;
 
-        Skip_Spaces    
 
         Add_Branch(ans, var, LEFT);
         Add_Branch(ans, val, RIGHT);
-
-        var->eq->value = val->eq->value;
         
-        if (program->free == program->var_num) {
-            program->variables = (Node **) realloc(program->variables, program->var_num * 2 * sizeof(Node *));
-            program->var_num *= 2;
-        }
-        
-        program->variables[program->free] = var;
-        program->free++;
+        Add_Var(program, var);
 
         return ans;
 
@@ -240,8 +450,8 @@ Node *Get_Var_Init(FileInput *file, Program *program) {
 
 Node *Get_IN(FileInput *file, Program *program) {
 
-    if (comp(file->str, in_func, 2, file->p)) {
-        file->p += strlen(in_func);
+    if (comp(file, in_func)) {
+        file->p++;
     
         Equation *eq = Eq_Init(OPERATOR, IN, 0, NONE_VAR);
         Node *node = node_Init(in_func, eq, 0);
@@ -252,47 +462,40 @@ Node *Get_IN(FileInput *file, Program *program) {
 
 }
 
-Node *Get_IF(FileInput *file, Program *program) {
-    if (comp(file->str, if_func, 2, file->p)) {
-        file->p += strlen(if_func);
+Node *Get_IF(FileInput *file, Program *program, Functions *funcs) {
+    if (comp(file, if_func)) {
+        file->p++;
 
         Equation *eq_if = Eq_Init(OPERATOR, IF, 0, NONE_VAR);
         Node *node_if = node_Init(if_func, eq_if, 0);
 
-        Skip_Spaces
 
-        if (!comp(file->str, open_brakets, 1, file->p)) SyntaxError(file, open_brakets);
-        file->p += strlen(open_brakets);
+        if (!comp(file, open_brakets)) SyntaxError(file, open_brakets);
+        file->p++;
 
-        Skip_Spaces
 
-        Node *condition = Get_Condition(file, program);
+        Node *condition = Get_Condition(file, program, funcs);
 
         if (condition == NULL) SyntaxError(file, "Condition");
 
-        solve(condition, NULL, NULL);
+        // solve(condition, NULL, NULL);
         
-        Skip_Spaces
 
-        if (!comp(file->str, close_brakets, 1, file->p)) SyntaxError(file, close_brakets);
-        file->p += strlen(close_brakets);
+        if (!comp(file, close_brakets)) SyntaxError(file, close_brakets);
+        file->p++;
 
-        Skip_Spaces 
 
-        if (!comp(file->str, open_figure, 1, file->p)) SyntaxError(file, open_figure);
-        file->p += strlen(open_figure);
+        if (!comp(file, open_figure)) SyntaxError(file, open_figure);
+        file->p++;
 
-        Skip_Spaces
 
-        Node *true_cond = Get_Body(file, program);
+        Node *true_cond = Get_Body(file, program, funcs);
         if (true_cond == NULL) SyntaxError(file, "Expression");
 
-        Skip_Spaces
 
-        if (!comp(file->str, close_figure, 1, file->p)) SyntaxError(file, close_figure);
-        file->p += strlen(close_figure);
+        if (!comp(file, close_figure)) SyntaxError(file, close_figure);
+        file->p++;
 
-        Skip_Spaces
 
         Add_Branch(node_if, condition, LEFT);
         Add_Branch(node_if, true_cond, RIGHT);
@@ -303,47 +506,47 @@ Node *Get_IF(FileInput *file, Program *program) {
     }
 }
 
-Node *Get_WHILE(FileInput *file, Program *program) {
-    if (comp(file->str, while_func, 2, file->p)) {
-        file->p += strlen(while_func);
+Node *Get_WHILE(FileInput *file, Program *program, Functions *funcs) {
+    if (comp(file, while_func)) {
+        file->p++;
 
         Equation *eq_while = Eq_Init(OPERATOR, WHILE, 0, NONE_VAR);
         Node *node_if = node_Init(while_func, eq_while, 0);
 
-        Skip_Spaces
 
-        if (!comp(file->str, open_brakets, 1, file->p)) SyntaxError(file, open_brakets);
-        file->p += strlen(open_brakets);
+        if (!comp(file, open_brakets)) SyntaxError(file, open_brakets);
+        file->p++;
 
-        Skip_Spaces
+         
 
-        Node *condition = Get_Condition(file, program);
+        Node *condition = Get_Condition(file, program, funcs);
+
 
         if (condition == NULL) SyntaxError(file, "Condition");
 
-        solve(condition, NULL, NULL);
+        // solve(condition, NULL, NULL);
         
-        Skip_Spaces
+         
 
-        if (!comp(file->str, close_brakets, 1, file->p)) SyntaxError(file, close_brakets);
-        file->p += strlen(close_brakets);
+        if (!comp(file, close_brakets)) SyntaxError(file, close_brakets);
+        file->p++;
 
-        Skip_Spaces 
+          
 
-        if (!comp(file->str, open_figure, 1, file->p)) SyntaxError(file, open_figure);
-        file->p += strlen(open_figure);
+        if (!comp(file, open_figure)) SyntaxError(file, open_figure);
+        file->p++;
 
-        Skip_Spaces
+         
 
-        Node *true_cond = Get_Body(file, program);
+        Node *true_cond = Get_Body(file, program, funcs);
         if (true_cond == NULL) SyntaxError(file, "Expression");
 
-        Skip_Spaces
+         
 
-        if (!comp(file->str, close_figure, 1, file->p)) SyntaxError(file, close_figure);
-        file->p += strlen(close_figure);
+        if (!comp(file, close_figure)) SyntaxError(file, close_figure);
+        file->p++;
 
-        Skip_Spaces
+         
 
         Add_Branch(node_if, condition, LEFT);
         Add_Branch(node_if, true_cond, RIGHT);
@@ -356,54 +559,74 @@ Node *Get_WHILE(FileInput *file, Program *program) {
 
 Node *Get_Var(FileInput *file, Program *program, bool init = false) {
 
-    
-
     Equation *eq = Eq_Init(VARIABLE, NONE_OP, 0, OTHER);
     Node *ans = node_Init("0", eq, 0);
 
     char *name = (char *) calloc(max_com_size, sizeof(char));
-    int i = 0;    
+    int name_i = 0;  
+    int token_i = 0;  
 
     bool was_var = false;
 
-    if ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z') {
-        was_var = true;
-        name[i] = sym;
-        i++;
+
+    while (comp(file, pointer_sign)) {
         file->p++;
+        ans->eq->value++;
+         
+    }
+
+    LINE
+    while (comp(file, value_sign)) {
+        file->p++;
+        ans->eq->value--;
+         
+    }
+
+
+    LINE
+    if ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || sym == '_') {
+        printf("!%c! -------------\n", sym);
+        was_var = true;
+        name[name_i] = sym;
+        name_i++;
+        token_i++;
 
         while ('A' <= sym && sym <= 'Z' || 'a' <= sym && sym <= 'z' || '0' <= sym && sym <= '9' || sym == '_') {
+            printf("!%c! -------------\n", sym);    
 
-            name[i] = sym;
-            file->p++;
-            i++;
+            name[name_i] = sym;
+            name_i++;
+            token_i++;
         }
 
     }
 
+    LINE
     ans->val = name;
+    file->p++;
 
     if (was_var == false) return NULL;
 
     Node *var_orig = Find_var(program, name);
 
     if (var_orig == NULL && init == false) {
-        printf(RED "UNKWNOWN VARIABLE: <%s>" WHITE, name);
+        printf(RED "UNKWNOWN VARIABLE: <%s>, file->p = %d\n" WHITE, name, file->p);
         abort();
     }
+    
 
 
     return ans;
 
 }
 
-Node *Get_Pow(FileInput *file, Program *program) {
+Node *Get_Pow(FileInput *file, Program *program, Functions *funcs) {
 
-    Skip_Spaces
+     
 
-    Node *val1 = Get_Brackets(file, program);
+    Node *val1 = Get_Brackets(file, program, funcs);
     
-    Skip_Spaces
+     
 
     bool was_sum = false;
     int i = 0;
@@ -415,18 +638,17 @@ Node *Get_Pow(FileInput *file, Program *program) {
     Node *ans = val;
     
 
-    while (comp(file->str, pow_sign, 1, file->p)) {
+    while (comp(file, pow_sign)) {
 
         was_sum = true;
 
-        int op = sym;
-        file->p += strlen(pow_sign);
+        file->p++;
         
-        Skip_Spaces
+         
 
-        Node *val2 = Get_Brackets(file, program);
+        Node *val2 = Get_Brackets(file, program, funcs);
         
-        Skip_Spaces
+         
 
         if (val2 == NULL) SyntaxError(file, "Expression");
 
@@ -463,53 +685,51 @@ Node *Get_Pow(FileInput *file, Program *program) {
     return val1;
 }
 
-Node *Get_Brackets(FileInput *file, Program *program) {
+Node *Get_Brackets(FileInput *file, Program *program, Functions *funcs) {
 
-    if (comp(file->str, open_brakets, 1, file->p)) {
-        
-        file->p += strlen(open_brakets);
     
-        Skip_Spaces
+    printf(RED "\n\n\nNUMBER::: %s\n\n\n" WHITE, file->token[file->p]->name);
 
-        Node *val = Get_Sum(file, program);
+    if (comp(file, open_brakets)) {
         
-        Skip_Spaces
+        file->p++;
+
+        Node *val = Get_Sum(file, program, funcs);
         
-        if (!comp(file->str, close_brakets, 1, file->p)) SyntaxError(file, close_brakets);
-        file->p += strlen(close_brakets);
+        if (!comp(file, close_brakets)) SyntaxError(file, close_brakets);
+        file->p++;
 
         return val;
 
-    } else if ('0' <= sym && sym <= '9') {
+    } else if (is_Call(file, program)) {
 
-        Skip_Spaces
+        Node *val = Get_Call(file, program, funcs);
 
+        return val;
+
+    } else if ('0' <= file->token[file->p]->name[0] && file->token[file->p]->name[0] <= '9') {
+
+        
         Node *val = Get_Number(file);
-        
-        Skip_Spaces
+         
         return val;
 
-    } else {
+    } else {      
         
-        Skip_Spaces
-
         Node *val = Get_Var(file, program);
         
-        Skip_Spaces
         return val;
-
-
     }
     
 }
 
-Node *Get_Mul(FileInput *file, Program *program) {
+Node *Get_Mul(FileInput *file, Program *program, Functions *funcs) {
     
-    Skip_Spaces
+     
 
-    Node *val1 = Get_Pow(file, program);
+    Node *val1 = Get_Pow(file, program, funcs);
     
-    Skip_Spaces
+     
 
     bool was_sum = false;
     int i = 0;
@@ -521,26 +741,26 @@ Node *Get_Mul(FileInput *file, Program *program) {
     Node *ans = val;
     
 
-    while (comp(file->str, mul_sign, 1, file->p) || comp(file->str, div_sign, 1, file->p)) {
+    while (comp(file, mul_sign) || comp(file, div_sign)) {
 
         was_sum = true;
 
         const char *op = NULL;
         
-        if (comp(file->str, mul_sign, 1, file->p)) {file->p += strlen(mul_sign); op = mul_sign;}
-        else {file->p += strlen(div_sign); op = div_sign;}
+        if (comp(file, mul_sign))  {file->p++; op = mul_sign;}
+        else                       {file->p++; op = div_sign;}
         
-        Skip_Spaces
+         
 
-        Node *val2 = Get_Pow(file, program);
+        Node *val2 = Get_Pow(file, program, funcs);
         
-        Skip_Spaces
+         
 
         if (val2 == NULL) SyntaxError(file, "Expression");
 
         char *buff = (char *) calloc(max_com_size, sizeof(char));
 
-        if (op = mul_sign) {
+        if (op == mul_sign) {
             sprintf(buff, mul_sign);
 
         } else {
@@ -577,13 +797,13 @@ Node *Get_Mul(FileInput *file, Program *program) {
 
 }
 
-Node *Get_Sum(FileInput *file, Program *program) {
+Node *Get_Sum(FileInput *file, Program *program, Functions *funcs) {
 
-    Skip_Spaces
+     
 
-    Node *val1 = Get_Mul(file, program);
+    Node *val1 = Get_Mul(file, program, funcs);
 
-    Skip_Spaces
+     
 
     bool was_sum = false;
     int i = 0;
@@ -594,25 +814,25 @@ Node *Get_Sum(FileInput *file, Program *program) {
     Node *prev = NULL;
     Node *ans = val;
     
-    Skip_Spaces
+     
 
-    while (comp(file->str, plus_sign, 1, file->p) || comp(file->str, minus_sign, 1, file->p)) {
+    while (comp(file, plus_sign) || comp(file, minus_sign)) {
 
-        Skip_Spaces
+         
 
         was_sum = true;
 
         const char *op = NULL;
 
-        if (comp(file->str, plus_sign, 1, file->p)) {file->p += strlen(plus_sign); op = plus_sign;}
-        else {file->p += strlen(minus_sign); op = minus_sign;}
+        if (comp(file, plus_sign)) {file->p++; op = plus_sign;}
+        else                       {file->p++; op = minus_sign;}
 
 
-        Skip_Spaces
+         
 
-        Node *val2 = Get_Mul(file, program);
+        Node *val2 = Get_Mul(file, program, funcs);
 
-        Skip_Spaces
+         
 
         if (val2 == NULL) SyntaxError(file, "Expression");
 
@@ -655,66 +875,73 @@ Node *Get_Sum(FileInput *file, Program *program) {
 
 }
 
-Node *Get_change(FileInput *file, Program *program) {
+Node *Get_change(FileInput *file, Program *program, Functions *funcs) {
 
     Equation *eq_ans = Eq_Init(OPERATOR, EQUAL, 0, NONE_VAR);
     Node *ans = node_Init(equal_sign, eq_ans);
 
-    Skip_Spaces
+     
+
 
     Node *var = Get_Var(file, program, false);
+    printf(RED "\n\n\nCHANGE::: %s\n\n\n" WHITE, var->val);
     if (var == NULL) SyntaxError(file, "Variable");
+     
 
-    Skip_Spaces
+    if (!comp(file, equal_sign)) SyntaxError(file, equal_sign);
+    file->p++;
 
-    if (!comp(file->str, equal_sign, 1, file->p)) SyntaxError(file, equal_sign);
-    file->p += strlen(equal_sign);
-
-    Skip_Spaces
+     
     
     Node *val = NULL;
 
-    if (comp(file->str, in_func, 2, file->p)) val = Get_IN(file, program);
-    else val = Get_Sum(file, program);
+    if (comp(file, in_func)) val = Get_IN(file, program);
+    else                     val = Get_Sum(file, program, funcs);
 
     if (val == NULL) SyntaxError(file, "Equation");
 
-    solve(val, NULL, NULL);
+    // solve(val, NULL, NULL);
     
-    Skip_Spaces
+     
 
-    if (!comp(file->str, EOL, 1, file->p)) SyntaxError(file, EOL);
-    file->p += strlen(EOL);
+    if (!comp(file, EOL)) SyntaxError(file, EOL);
+    file->p++;
 
-    Skip_Spaces    
+         
 
     Add_Branch(ans, var, LEFT);
     Add_Branch(ans, val, RIGHT);
-
-    var->eq->value = val->eq->value;
-    
-    if (program->free == program->var_num) {
-        program->variables = (Node **) realloc(program->variables, program->var_num * 2 * sizeof(Node *));
-        program->var_num *= 2;
-    }
-    
-    program->variables[program->free] = var;
-    program->free++;
 
     return ans;
 
     
 }
 
-Node *Get_Grammar(FileInput *file) {
+Node *Get_Func(FileInput *file, Program *program, Functions *funcs) {
 
-    Program *program = Program_init();
+    Equation *Program_eq = Eq_Init(FUNCTION, NONE_OP, 0, NONE_VAR);
+    Node *Program_node = node_Init(func_conductor, Program_eq, 0);
 
-    Equation *Program_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
-    Node *Program_node = node_Init(main_conductor, Program_eq, 0);
+    LINE
+    if (!comp(file, func)) SyntaxError(file, func);
+    file->p++;
 
+    LINE
+     
 
-    Skip_Spaces
+    Node *func_name = Get_Var(file, program, true);
+
+    program->name = func_name->val;
+    Program_node->val = func_name->val;
+
+     
+    LINE
+
+    if (!comp(file, open_brakets)) SyntaxError(file, open_brakets);
+    file->p++;
+
+     
+    LINE
     
     Equation *Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
     Node *Variables_node = node_Init(variables, Variables_eq, 0); 
@@ -725,18 +952,34 @@ Node *Get_Grammar(FileInput *file) {
 
     int i = 0;
 
-    while (comp(file->str, var_func, 3, file->p)) {
+     
+    LINE
+
+    Add_Var(program, Program_node);
+
+
+    while (!comp(file, close_brakets)) {
+
+        program->argument_num++;
+
+        if (i != 0 && !comp(file, separator)) SyntaxError(file, separator);
+        if (i != 0 &&  comp(file, separator)) file->p++;
+
+
+         
+
+        Node *temp = Get_Var(file, program, true);
+
+         
 
         if (i == 0) {
-            Node *temp = Get_Var_Init(file, program);
             Add_Branch(Variables_node, temp, LEFT);
             Variables_prev = Variables_node;
 
         } else {
             Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
-            Variables_node = node_Init(conductor, Variables_eq, 0); 
+            Variables_node = node_Init(variables, Variables_eq, 0); 
             
-            Node *temp = Get_Var_Init(file, program);
 
             Add_Branch(Variables_prev, Variables_node, RIGHT);
             Add_Branch(Variables_node, temp, LEFT);
@@ -745,31 +988,144 @@ Node *Get_Grammar(FileInput *file) {
             Variables_prev = Variables_node;
         }
 
+        if (temp != NULL) {
+            Add_Var(program, temp);
+            temp->eq->variable = ARGUMENT;
+        }
+         
+
+
         i++;
     
     }
+    file->p++;
 
-    Skip_Spaces
+    Equation *Func_body_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+    Node *Func_body_node = node_Init(body, Func_body_eq, 0); 
 
-    Add_Branch(Program_node, Get_Body(file, program), RIGHT);
-
-    Skip_Spaces
-
-
-    if (!comp(file->str, stop_sign, 1, file->p)) {
-        SyntaxError(file, stop_sign);
-    }
     
 
+    printf("<%s> - ^^^^^^^^^^^^\n", file->token[file->p]->name);
+    if (!comp(file, open_figure)) SyntaxError(file, open_figure);
+    file->p++;
+
+     
+
+    
+    
+     
+
+
+    Add_Branch(Func_body_node, Get_Body(file, program, funcs), LEFT);
+    
+    Add_Branch(Program_node, Func_body_node, RIGHT);
+
+     
+
+
+    if (!comp(file, close_figure)) SyntaxError(file, close_figure);
     file->p++;
 
 
     return Program_node;
 }
 
-Node *Get_Body(FileInput *file, Program *program) {
+Node *Get_Grammar(FileInput *file) {
+    Equation *Program_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+    Node *Program_node = node_Init(main_conductor, Program_eq, 0);
 
-    Skip_Spaces
+    Functions *funcs = Function_init();
+
+    LINE
+    
+    Equation *Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+    Node *Variables_node = node_Init(conductor, Variables_eq, 0); 
+
+    Add_Branch(Program_node, Variables_node, LEFT);
+    
+    Node *Variables_prev = NULL;
+
+    int i = 0;
+
+    while (comp(file, func)) {
+        Program *program = Program_init();
+
+        for (int i = 0; i < funcs->free; i++) {
+            Equation *eq_program = Eq_Init(FUNCTION, NONE_OP, 0, NONE_VAR);
+            Node *node_program = node_Init(funcs->programs[i]->name, eq_program);
+
+            Add_Var(program, node_program);
+        }
+
+
+        Add_Program(funcs, program);
+        Node *temp = Get_Func(file, program, funcs);
+
+
+        if (i == 0) {
+            Add_Branch(Variables_node, temp, LEFT);
+            Variables_prev = Variables_node;
+
+        } else {
+            Variables_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+            Variables_node = node_Init(conductor, Variables_eq, 0); 
+            
+            Add_Branch(Variables_prev, Variables_node, RIGHT);
+            Add_Branch(Variables_node, temp, LEFT);
+            
+
+            Variables_prev = Variables_node;
+        }
+
+         
+        LINE
+
+
+        i++;
+    
+    }
+
+    LINE
+
+
+    if (!comp(file, stop_sign)) {
+        SyntaxError(file, stop_sign);
+    }
+    
+    Function_Dump(funcs);
+
+    file->p++;
+
+    LINE
+
+    return Program_node;
+}
+
+Node *Get_Return(FileInput *file, Program *program, Functions *funcs) {
+    if (comp(file, ret)) {
+        file->p++;
+
+         
+    
+        Equation *eq = Eq_Init(OPERATOR, RETURN, 0, NONE_VAR);
+        Node *ans = node_Init(ret, eq);
+
+        Node *expression = Get_Sum(file, program, funcs);
+
+         
+
+        if (!comp(file, EOL)) SyntaxError(file, EOL);
+        file->p++;
+
+        Add_Branch(ans, expression, LEFT);
+
+        return ans;
+    }
+}
+
+Node *Get_Body(FileInput *file, Program *program, Functions *funcs) {
+
+     
     
     Equation *Body_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
     Node *Body_node = node_Init(body, Body_eq, 0); 
@@ -779,20 +1135,34 @@ Node *Get_Body(FileInput *file, Program *program) {
 
     int i = 0;
 
+
+    
     
 
-    while (!comp(file->str, close_figure, 2, file->p) && !comp(file->str, stop_sign, 2, file->p)) {
-        if (i == 0) {
-            Node *temp = NULL;
-            
-            Skip_Spaces
+    while (!comp(file, close_figure) && !comp(file, stop_sign)) {
 
-            if (comp(file->str, if_func, 2, file->p)) temp = Get_IF(file, program);
-            else if (comp(file->str, out_func, 6, file->p)) temp = Get_OUT(file, program);
-            else if (comp(file->str, while_func, 6, file->p)) temp = Get_WHILE(file, program);
-            else temp = Get_change(file, program);
+        Node *temp = NULL;
             
-            Skip_Spaces
+         
+
+        if      (comp(file, if_func))      temp = Get_IF(file, program, funcs);
+        else if (comp(file, out_func))     temp = Get_OUT(file, program, funcs);
+        else if (comp(file, ret))          temp = Get_Return(file, program, funcs);
+        else if (comp(file, var_func))     temp = Get_Var_Init(file, program, funcs);
+        else if (is_Call(file, program))   temp = Get_Call(file, program, funcs);
+        else if (comp(file, while_func))   temp = Get_WHILE(file, program, funcs);
+        else                               temp = Get_change(file, program, funcs);
+
+        if (temp->eq->type == FUNCTION) {
+            if (!comp(file, EOL))  SyntaxError(file, EOL);
+            else                   file->p++;
+        } 
+        
+         
+
+
+        if (i == 0) {
+            
 
             Add_Branch(Body_orig, temp, LEFT);
             Body_prev = Body_orig;
@@ -800,17 +1170,6 @@ Node *Get_Body(FileInput *file, Program *program) {
         } else {
             Body_eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
             Body_node = node_Init("CONDUCTOR", Body_eq, 0); 
-            
-            Node *temp = NULL;
-            
-            Skip_Spaces
-            
-            if (comp(file->str, if_func, 2, file->p)) temp = Get_IF(file, program);
-            else if (comp(file->str, out_func, 6, file->p)) temp = Get_OUT(file, program);
-            else if (comp(file->str, while_func, 6, file->p)) temp = Get_WHILE(file, program);
-            else temp = Get_change(file, program);
-            
-            Skip_Spaces
 
             Add_Branch(Body_prev, Body_node, RIGHT);
             Add_Branch(Body_node, temp,      LEFT);
@@ -823,7 +1182,7 @@ Node *Get_Body(FileInput *file, Program *program) {
     
     }
 
-    Skip_Spaces
+     
 
     return Body_orig;
     
@@ -836,14 +1195,17 @@ Node *Get_Number(FileInput *file) {
 
     Equation *eq = Eq_Init(VALUE, NONE_OP, 0, NONE_VAR);
     Node *ans = node_Init("0", eq, 0);
+
     
     bool was_num = false;
+    int token_i = 0;
+    if (sym == '*' || sym == '&') SyntaxError(file, "number");
 
     while ('0' <= sym && sym <= '9') {
         was_num = true;
 
         val = val * 10 + sym - '0';
-        file->p++;
+        token_i++;
     }
 
 
@@ -855,17 +1217,19 @@ Node *Get_Number(FileInput *file) {
 
     if (was_num == false) return NULL;
 
+    file->p++;
+
     return ans;
 
 }
 
 //--------------------------------------------------------------------------------------------------------------------------------
 
-FileInput *FileInput_Init(const char *str) {
+FileInput *FileInput_Init(Token **token) {
     FileInput *ans = (FileInput *) calloc(1, sizeof(FileInput));
 
     ans->p = 0;
-    ans->str = str;
+    ans->token = token;
 
     return ans;
 }
@@ -1089,6 +1453,9 @@ void create_tree_txt(Node *root, FILE *fp) {
     } else if (strcmp(root->val, var_func) == 0) {
         fprintf(fp, var_func_reverse);
 
+    } else if (strcmp(root->val, ret) == 0) {
+        fprintf(fp, ret_reverse);
+
     } else if (strcmp(root->val, equal_sign) == 0) {
         fprintf(fp, equal_sign_reverse);
 
@@ -1140,11 +1507,20 @@ void create_tree_txt(Node *root, FILE *fp) {
     } else if (strcmp(root->val, bigger) == 0) {
         fprintf(fp, bigger_reverse);
 
+    } else if (root->eq->type == VARIABLE && root->eq->value > 0) {
+        fprintf(fp, "%s%s", pointer_sign_reverse, root->val);
+
+    } else if (root->eq->type == VARIABLE && root->eq->value < 0) {
+        fprintf(fp, "%s%s", value_sign_reverse, root->val);
+
+    } else if (root->eq->type == FUNCTION) {
+        fprintf(fp, "?%s?", root->val);
+
     } else if (root->eq->type != OPERATOR) {
         fprintf(fp, "%s", root->val);
 
     } else {
-        printf(RED "\n\nUNKWNOWN NODE: <%s>\n\n" WHITE, root->val);
+        printf(RED "\n\nUNKWOWN NODE: <%s>\n\n" WHITE, root->val);
         abort();
 
     }
@@ -1161,17 +1537,103 @@ void create_tree_txt(Node *root, FILE *fp) {
     fprintf(fp, " } ");
 }
 
+//--------------------------------------------------------------------------------------------------------------------------------
+
+#define sym_Lexer data[index]
+
+#define Skip_spaces_Lexer while (isspace(sym_Lexer)) {      \
+                        index++;                            \
+                    }
+
+Lexer *Lexer_read(const char *data) {
+    int index = 0;
+    int name_index = 0;
+
+    Lexer *lexer = Lexer_Init();
+
+    char *name = (char *) calloc(max_com_size, sizeof(char));
+    Equation *eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+
+    Token *token = Token_Init(eq, name);
+        
+
+
+    Skip_spaces_Lexer
+
+    while (sym_Lexer != '\0') {
+
+        printf("%c", sym_Lexer);
+        Skip_spaces_Lexer
+
+
+        if (!('a' <= sym_Lexer && sym_Lexer <= 'z' || 'A' <= sym_Lexer && sym_Lexer <= 'Z' || '0' <= sym_Lexer && sym_Lexer <= '9' || sym_Lexer == '_')) {
+
+            
+            name = (char *) calloc(1, sizeof(char));
+            Skip_spaces_Lexer
+
+            name[0] = sym_Lexer;
+
+            eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+            token = Token_Init(eq, name);
+            index++;
+
+            Skip_spaces_Lexer
+
+            Add_Token(lexer, token);
+
+        } else {
+
+            Skip_spaces_Lexer
+
+            name = (char *) calloc(max_com_size, sizeof(char));
+            eq = Eq_Init(CONDUCTOR, NONE_OP, 0, NONE_VAR);
+            token = Token_Init(eq, name);
+            
+            Skip_spaces_Lexer
+
+
+            sscanf(data + index, "%[A-Za-z0-9_]", name);
+            index += strlen(name);
+
+            Skip_spaces_Lexer
+
+            Add_Token(lexer, token);
+        }
+
+        Skip_spaces_Lexer
+
+        
+        
+        Skip_spaces_Lexer
+        
+
+    }
+
+    Lexer_Dump(lexer);
+
+    return lexer;
+}
+
 int main() {
 
     HTML_Dump *dmp = dmp_Init();
 
     char *data = read_file("save_file.txt");
 
-    printf("<%s>", data);
+    printf(GREEN "\nREAD\n" WHITE);
 
-    FileInput *file = FileInput_Init(data);
+    Lexer *lexer = Lexer_read(data);
+
+    printf(GREEN "\nLEXED\n" WHITE);
+
+    FileInput *file = FileInput_Init(lexer->arr);
+
+    printf(GREEN "\nREAD LEXER\n" WHITE);
 
     Node *ans = Get_Grammar(file);
+
+    printf(GREEN "\nREAD GRAMMAR\n" WHITE);
 
     update_html(dmp, ans);
     

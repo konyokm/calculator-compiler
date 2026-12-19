@@ -1,65 +1,233 @@
+CALL 0
+:0
 IN
 
-PUSH 0
-POP a
-POPm [a]
-
-PUSH 1
 PUSH 1
 POP a
 POPm [a]
 
-PUSH 1
+IN
+
 PUSH 2
 POP a
 POPm [a]
 
+IN
 
+PUSH 3
+POP a
+POPm [a]
 
+PUSH 1
+POP b
+PUSHm [b]
 
-
-JMP 3
-:2
 PUSH 2
 POP b
 PUSHm [b]
 
+PUSH 3
+POP b
+PUSHm [b]
+
+CALL 2
+PUSH 7
+POP a
+POPm [a]
+
+PUSH 1
+POP b
+PUSHm [b]
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 3
+POP b
+PUSHm [b]
+
+CALL 2
+PUSH 11
+POP a
+POPm [a]
+
+PUSH 7
+POP c
+PUSHm [c]
+OUT
+
+PUSH 11
+POP c
+PUSHm [c]
+OUT
+
+HLT
+:2
+PUSH 1
+POP b
+POPm [b]
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 3
+POP b
+PUSHm [b]
+
+PUSH 4
+PUSH 1
+POP b
+PUSHm [b]
+
+PUSH 3
+POP b
+PUSHm [b]
+
+MULT
+
+MULT
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 2
+POP b
+PUSHm [b]
+
+MULT
+
+SUB
+
+PUSH 4
+POP a
+POPm [a]
+
+PUSH 4
+POP b
+PUSHm [b]
+
+RET
+
+:4
+PUSH 1
+POP b
+POPm [b]
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 3
+POP b
+PUSHm [b]
+
+PUSH 1
+POP b
+PUSHm [b]
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 3
+POP b
+PUSHm [b]
+
+CALL 2
+PUSH 4
+POP a
+POPm [a]
+
+PUSH 0
+PUSH 7
+POP a
+POPm [a]
+
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 0
+JMPA 8
+JMP 9
+:8
+PUSH 67
+RET
+
+:9
+
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 0
+JMPBE 10
+JMP 11
+:10
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 1
+PUSH 2
+MULT
+
+PUSH 4
+POP a
+POPm [a]
+
+:11
+
+PUSH 4
+POP c
+PUSHm [c]
+OUT
+
+PUSH 2
+POP b
+PUSHm [b]
+
+PUSH 4
+POP b
+PUSHm [b]
+
+ADD
+
+PUSH 0
+SUB
+
+PUSH 2
 PUSH 1
 POP b
 PUSHm [b]
 
 MULT
 
-PUSH 2
+MULT
+
+PUSH 7
 POP a
 POPm [a]
 
-PUSH 1
+PUSH 7
 POP b
 PUSHm [b]
 
-PUSH 1
-ADD
+RET
 
+:10
 PUSH 1
-POP a
-POPm [a]
+POP b
+POPm [b]
 
-PUSH 1
+PUSH 2
 POP b
 PUSHm [b]
 
 PUSH 3
-JMPE 4
-JMP 5
-:4
-PUSH 67
-OUT
-
-:5
-
-:3
-PUSH 0
 POP b
 PUSHm [b]
 
@@ -67,14 +235,88 @@ PUSH 1
 POP b
 PUSHm [b]
 
-JMPBE 2
+PUSH 2
+POP b
+PUSHm [b]
 
+PUSH 3
+POP b
+PUSHm [b]
 
+CALL 2
+PUSH 4
+POP a
+POPm [a]
 
+PUSH 0
+PUSH 7
+POP a
+POPm [a]
+
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 0
+JMPA 14
+JMP 15
+:14
+PUSH 67
+RET
+
+:15
+
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 0
+JMPBE 16
+JMP 17
+:16
+PUSH 4
+POP b
+PUSHm [b]
+
+PUSH 1
+PUSH 2
+MULT
+
+PUSH 4
+POP a
+POPm [a]
+
+:17
+
+PUSH 4
+POP b
+PUSHm [b]
 
 PUSH 2
-POP c
-PUSHm [c]
-OUT
+POP b
+PUSHm [b]
 
-HLT
+SUB
+
+PUSH 0
+SUB
+
+PUSH 2
+PUSH 1
+POP b
+PUSHm [b]
+
+MULT
+
+MULT
+
+PUSH 7
+POP a
+POPm [a]
+
+PUSH 7
+POP b
+PUSHm [b]
+
+RET
+
